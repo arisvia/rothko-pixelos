@@ -1,0 +1,3663 @@
+From 987cd071af42671dccf486d82826225f3b5580dc Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Sat, 14 Nov 2026 01:32:32 +0800
+Subject: [PATCH 1/6] rothko: adapt frameworks/base integration to Android 17
+
+Official 24.0 target: 22de88b7b8eb979c816669c7963dee66ae4953cd
+Recorded 23.2 baseline: c9a2ecda2cd81e8f84f016bade939a82383e46c7
+
+Resolve against the 24.0 APIs and preserve device integration contracts.
+Prefer the upstream codec naming and HAL-owned face preview interfaces.
+Display persistence migration covers legacy and refactored stores.
+SurfaceFlinger power notifications follow the upstream asynchronous result.
+Details and companion dependencies are recorded in the project document
+LINEAGE_24_MIGRATION_20261114.zh-CN.md.
+
+Validation: whitespace and conflict-marker checks passed. Extracted
+brightness persistence checks passed where applicable. Android compilation,
+full platform tests and flashed 24.0 acceptance remain pending.
+---
+ .../hardware/display/BrightnessInfo.java      |   9 +-
+ .../fingerprint/FingerprintManager.java       |   5 +-
+ core/res/AndroidManifest.xml                  |   1 +
+ core/res/res/values/config.xml                |  18 ++
+ core/res/res/values/symbols.xml               |   5 +
+ media/java/android/media/AudioSystem.java     |   3 +-
+ .../SettingsLib/res/values-zh-rCN/arrays.xml  |  57 +++++
+ .../SettingsLib/res/values-zh-rCN/strings.xml |  26 ++
+ .../SettingsLib/res/values-zh-rHK/arrays.xml  |  57 +++++
+ .../SettingsLib/res/values-zh-rHK/strings.xml |  26 ++
+ .../SettingsLib/res/values-zh-rTW/arrays.xml  |  57 +++++
+ .../SettingsLib/res/values-zh-rTW/strings.xml |  26 ++
+ packages/SettingsLib/res/values/arrays.xml    |  70 ++++++
+ packages/SettingsLib/res/values/strings.xml   |  27 ++
+ .../biometrics/UdfpsControllerTest.java       |  40 +++
+ .../DefaultIndicationAreaSectionTest.kt       |  21 +-
+ .../statusbar/phone/DozeServiceHostTest.java  |   3 +-
+ packages/SystemUI/res/values/config.xml       |   4 +
+ .../systemui/biometrics/UdfpsController.java  |  45 +++-
+ .../doze/DozeBrightnessHostForwarder.java     |   1 +
+ .../com/android/systemui/doze/DozeHost.java   |   6 +
+ .../systemui/doze/DozePickupListener.java     |  77 ++++++
+ .../systemui/doze/DozeScreenState.java        |   2 +
+ .../android/systemui/doze/DozeSensors.java    |  56 ++++-
+ .../doze/DozeSuspendDrawController.java       | 234 ++++++++++++++++++
+ .../sections/DefaultIndicationAreaSection.kt  |  29 ++-
+ .../NotificationStackScrollLayoutSection.kt   |  10 +-
+ .../statusbar/phone/DozeServiceHost.java      |  22 +-
+ .../systemui/doze/DozeTriggersTest.java       |  55 ++++
+ .../statusbar/phone/DozeServiceHostKosmos.kt  |   3 +
+ .../sensors/BiometricStateCallback.java       |  13 +-
+ .../fingerprint/FingerprintService.java       |   2 +
+ .../sensors/fingerprint/UdfpsLifecycle.java   |  60 +++++
+ .../fingerprint/aidl/AidlResponseHandler.java |  13 +
+ .../fingerprint/aidl/FingerprintProvider.java |  47 +++-
+ .../aidl/FingerprintResetLockoutClient.java   |   5 +
+ .../display/BrightnessBacklightRange.java     |  23 ++
+ .../DeviceDozeBrightnessController.java       |  38 +++
+ .../server/display/DisplayDeviceConfig.java   |   3 +-
+ .../server/display/DisplayManagerService.java |  22 ++
+ .../display/DisplayPowerController.java       |   9 +-
+ .../server/display/DisplayPowerState.java     |   6 +
+ .../display/HighBrightnessModeController.java |   9 +-
+ .../display/LegacyPersistentDataStore.java    |  69 +++++-
+ .../server/display/LocalDisplayAdapter.java   |  28 ++-
+ .../brightness/DeviceBrightnessPolicy.java    |  99 ++++++++
+ .../clamper/BrightnessClamperController.java  |  31 ++-
+ .../clamper/BrightnessStateModifier.java      |   3 +
+ .../clamper/DeviceBrightnessModifier.java     | 156 ++++++++++++
+ .../clamper/HdrBrightnessModifier.java        |  70 ++++--
+ .../display/persistence/DisplayState.java     |   3 +
+ .../persistence/PersistentDataStore.java      |  56 +++++
+ .../PersistentDataStoreDelegate.java          |  12 +
+ services/proguard.flags                       |   5 +
+ .../display/DisplayDeviceConfigTest.java      |  39 +++
+ .../display/DisplayPowerControllerTest.java   |  30 +++
+ .../HighBrightnessModeControllerTest.java     |  56 +++++
+ .../LegacyPersistentDataStoreTest.java        |  68 +++++
+ .../clamper/HdrBrightnessModifierTest.kt      |  87 ++++++-
+ 59 files changed, 1994 insertions(+), 63 deletions(-)
+ create mode 100644 packages/SystemUI/src/com/android/systemui/doze/DozePickupListener.java
+ create mode 100644 packages/SystemUI/src/com/android/systemui/doze/DozeSuspendDrawController.java
+ create mode 100644 services/core/java/com/android/server/biometrics/sensors/fingerprint/UdfpsLifecycle.java
+ create mode 100644 services/core/java/com/android/server/display/BrightnessBacklightRange.java
+ create mode 100644 services/core/java/com/android/server/display/DeviceDozeBrightnessController.java
+ create mode 100644 services/core/java/com/android/server/display/brightness/DeviceBrightnessPolicy.java
+ create mode 100644 services/core/java/com/android/server/display/brightness/clamper/DeviceBrightnessModifier.java
+
+diff --git a/core/java/android/hardware/display/BrightnessInfo.java b/core/java/android/hardware/display/BrightnessInfo.java
+index 6ff9e4d494e9..3db4bcb6e4a3 100644
+--- a/core/java/android/hardware/display/BrightnessInfo.java
++++ b/core/java/android/hardware/display/BrightnessInfo.java
+@@ -67,7 +67,8 @@ public final class BrightnessInfo implements Parcelable {
+                 BRIGHTNESS_MAX_REASON_MODES,
+                 BRIGHTNESS_MAX_REASON_MINMODE,
+                 BRIGHTNESS_MAX_REASON_PLUGIN,
+-                BRIGHTNESS_MAX_REASON_LUX
++                BRIGHTNESS_MAX_REASON_LUX,
++                BRIGHTNESS_MAX_REASON_DEVICE_POLICY
+             })
+     @Retention(RetentionPolicy.SOURCE)
+     public @interface BrightnessMaxReason {}
+@@ -111,6 +112,10 @@ public final class BrightnessInfo implements Parcelable {
+      * Maximum brightness is restricted due to the current lux.
+      */
+     public static final int BRIGHTNESS_MAX_REASON_LUX = 7;
++     * Maximum brightness is restricted by device-specific content/operating conditions or
++     * unavailable policy input. This does not indicate that a thermal limit was reached.
++     */
++    public static final int BRIGHTNESS_MAX_REASON_DEVICE_POLICY = 8;
+ 
+     /** Brightness */
+     public final float brightness;
+@@ -201,6 +206,8 @@ public final class BrightnessInfo implements Parcelable {
+                 return "plugin";
+             case BRIGHTNESS_MAX_REASON_LUX:
+                 return "lux";
++            case BRIGHTNESS_MAX_REASON_DEVICE_POLICY:
++                return "device policy";
+         }
+         return "invalid";
+     }
+diff --git a/core/java/android/hardware/fingerprint/FingerprintManager.java b/core/java/android/hardware/fingerprint/FingerprintManager.java
+index 8007eb3e865c..6ccf3baac6c6 100644
+--- a/core/java/android/hardware/fingerprint/FingerprintManager.java
++++ b/core/java/android/hardware/fingerprint/FingerprintManager.java
+@@ -129,10 +129,13 @@ public class FingerprintManager implements BiometricAuthenticator, BiometricFing
+      */
+     public static final int UDFPS_UI_READY = 2;
+ 
++    /** The UDFPS overlay has been removed. @hide */
++    public static final int UDFPS_UI_OVERLAY_HIDDEN = 3;
++
+     /**
+      * @hide
+      */
+-    @IntDef({UDFPS_UI_OVERLAY_SHOWN, UDFPS_UI_READY})
++    @IntDef({UDFPS_UI_OVERLAY_SHOWN, UDFPS_UI_READY, UDFPS_UI_OVERLAY_HIDDEN})
+     @Retention(RetentionPolicy.SOURCE)
+     public @interface UdfpsUiEvent{}
+ 
+diff --git a/core/res/AndroidManifest.xml b/core/res/AndroidManifest.xml
+index 721e53088722..d40d2bdee731 100644
+--- a/core/res/AndroidManifest.xml
++++ b/core/res/AndroidManifest.xml
+@@ -791,6 +791,7 @@
+     <protected-broadcast android:name="com.android.ims.IMS_INCOMING_CALL" />
+     <protected-broadcast android:name="com.android.ims.internal.uce.UCE_SERVICE_UP" />
+     <protected-broadcast android:name="com.android.ims.internal.uce.UCE_SERVICE_DOWN" />
++    <protected-broadcast android:name="com.mediatek.common.carrierexpress.operator_config_changed" />
+     <protected-broadcast android:name="com.android.imsconnection.DISCONNECTED" />
+     <protected-broadcast android:name="com.android.intent.action.IMS_FEATURE_CHANGED" />
+     <protected-broadcast android:name="com.android.intent.action.IMS_CONFIG_CHANGED" />
+diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
+index a19202ff1683..2e831c1bdb63 100644
+--- a/core/res/res/values/config.xml
++++ b/core/res/res/values/config.xml
+@@ -1623,6 +1623,13 @@
+          The user is forbidden from setting the brightness above this level. -->
+     <item name="config_screenBrightnessSettingMaximumFloat" format="float" type="dimen">-2</item>
+ 
++    <!-- Opt-in for a default internal display whose previous ROM versions used a different
++         affine DDC raw backlight range. Values without stored range metadata are interpreted
++         in this legacy range; metadata and every user's brightness migrate together. Negative
++         values disable migration. Do not enable for even-dimmer/non-affine brightness maps. -->
++    <item name="config_screenBrightnessLegacyBacklightMinimumFloat" format="float" type="dimen">-2</item>
++    <item name="config_screenBrightnessLegacyBacklightMaximumFloat" format="float" type="dimen">-2</item>
++
+     <!-- Default screen brightness setting set.
+          -2 is invalid so setting will resort to int value specified above.
+          Must be in the range specified by minimum and maximum. -->
+@@ -3005,6 +3012,11 @@
+     <!-- Doze: should the TYPE_PICK_UP_GESTURE sensor be used as a pulse signal. -->
+     <bool name="config_dozePulsePickup">false</bool>
+ 
++    <!-- Optional pickup string type. Empty keeps the standard one-shot sensor.
++         A wake-up special-trigger sensor may be selected when values[0] == 1
++         denotes pickup; other values are ignored and software proximity is checked. -->
++    <string name="config_dozePickupSensorType" translatable="false"></string>
++
+     <!-- Type of the double tap sensor. Empty if double tap is not supported. -->
+     <string name="config_dozeDoubleTapSensorType" translatable="false"></string>
+ 
+@@ -5617,6 +5629,12 @@
+          or empty if the default should be used. -->
+     <string translatable="false" name="config_deviceSpecificDisplayAreaPolicyProvider"></string>
+ 
++    <!-- Optional system-server implementation of DeviceBrightnessPolicy; empty on other devices. -->
++    <string translatable="false" name="config_deviceSpecificBrightnessPolicy"></string>
++
++    <!-- Optional controller for a panel's dedicated doze backlight route. -->
++    <string translatable="false" name="config_deviceSpecificDozeBrightnessController"></string>
++
+     <!-- Class name of the device specific implementation of DeviceStatePolicy.Provider
+         or empty if the default should be used. -->
+     <string translatable="false" name="config_deviceSpecificDeviceStatePolicyProvider"></string>
+diff --git a/core/res/res/values/symbols.xml b/core/res/res/values/symbols.xml
+index f20a2b6a0e74..dc4011e626ec 100644
+--- a/core/res/res/values/symbols.xml
++++ b/core/res/res/values/symbols.xml
+@@ -2273,6 +2273,8 @@
+   <java-symbol type="integer" name="config_screenBrightnessCapForWearBedtimeMode" />
+   <java-symbol type="dimen" name="config_screenBrightnessSettingMinimumFloat" />
+   <java-symbol type="dimen" name="config_screenBrightnessSettingMaximumFloat" />
++  <java-symbol type="dimen" name="config_screenBrightnessLegacyBacklightMinimumFloat" />
++  <java-symbol type="dimen" name="config_screenBrightnessLegacyBacklightMaximumFloat" />
+   <java-symbol type="dimen" name="config_screenBrightnessSettingDefaultFloat" />
+   <java-symbol type="dimen" name="config_screenBrightnessDozeFloat" />
+   <java-symbol type="dimen" name="config_screenBrightnessDimFloat" />
+@@ -3801,6 +3803,7 @@
+   <java-symbol type="array" name="config_emergency_iso_country_codes" />
+ 
+   <java-symbol type="string" name="config_dozeDoubleTapSensorType" />
++  <java-symbol type="string" name="config_dozePickupSensorType" />
+   <java-symbol type="string" name="config_dozeTapSensorType" />
+   <java-symbol type="array" name="config_dozeTapSensorPostureMapping" />
+   <java-symbol type="bool" name="config_dozePulsePickup" />
+@@ -4996,6 +4999,8 @@
+   <java-symbol type="bool" name="config_resolverActivityFilterLastUsed" />
+ 
+   <java-symbol type="string" name="config_deviceSpecificDisplayAreaPolicyProvider" />
++  <java-symbol type="string" name="config_deviceSpecificBrightnessPolicy" />
++  <java-symbol type="string" name="config_deviceSpecificDozeBrightnessController" />
+ 
+   <!-- Whether to expand the lock screen user switcher by default -->
+   <java-symbol type="bool" name="config_expandLockScreenUserSwitcher" />
+diff --git a/media/java/android/media/AudioSystem.java b/media/java/android/media/AudioSystem.java
+index 752ade8c0635..5b20424c313c 100644
+--- a/media/java/android/media/AudioSystem.java
++++ b/media/java/android/media/AudioSystem.java
+@@ -424,7 +424,8 @@ public class AudioSystem
+         if (codecId == BluetoothCodecType.CODEC_ID_OPUS) {
+             return AudioSystem.AUDIO_FORMAT_OPUS;
+         }
+-        if (codecId == BluetoothCodecType.CODEC_ID_LHDCV5) {
++        if (codecId == BluetoothCodecType.CODEC_ID_LHDCV5
++                || codecId == BluetoothCodecType.CODEC_ID_LHDCV3) {
+             return AudioSystem.AUDIO_FORMAT_LHDC;
+         }
+         Log.e(TAG, "Unknown A2DP BT codec: " + codecId + " for conversion to audio format");
+diff --git a/packages/SettingsLib/res/values-zh-rCN/arrays.xml b/packages/SettingsLib/res/values-zh-rCN/arrays.xml
+index 0405e9cf43fb..370ef0fafb2a 100644
+--- a/packages/SettingsLib/res/values-zh-rCN/arrays.xml
++++ b/packages/SettingsLib/res/values-zh-rCN/arrays.xml
+@@ -295,4 +295,61 @@
+     <item msgid="7880769915418638436">"status_bar_latest_touch"</item>
+     <item msgid="4313165186636015195">"focused_display"</item>
+   </string-array>
++  <!-- Savitech Patch - START -->
++  <!-- Titles for Bluetooth Audio Codec LHDC Playback Quality selection preference. [CHAR LIMIT=70] -->
++  <string-array name="bluetooth_a2dp_codec_lhdc_playback_quality_titles">
++      <item>连接稳定为主 (64kbps)</item>
++      <item>连接稳定为主 (128(V3)/160(V5)kbps)</item>
++      <item>连接稳定为主 (192kbps)</item>
++      <item>连接稳定为主 (256kbps)</item>
++      <item>连接稳定为主 (320kbps)</item>
++      <item>连接稳定为主 (400kbps)</item>
++      <item>平衡音质与连接质量 (500kbps)</item>
++      <item>高音质 (900kbps)</item>
++      <item>高音质 (1000kbps)</item>
++      <item>自适应最佳 (Auto Bit Rate)</item>
++  </string-array>
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Playback Quality selection preference. [CHAR LIMIT=70]-->
++  <string-array name="bluetooth_a2dp_codec_lhdc_playback_quality_summaries">
++      <item>64 kbps</item>
++      <item>128(V3)/160(V5) kbps</item>
++      <item>192 kbps</item>
++      <item>256 kbps</item>
++      <item>320 kbps</item>
++      <item>400 kbps</item>
++      <item>500 kbps</item>
++      <item>900 kbps</item>
++      <item>1000 kbps</item>
++      <item>自适应最佳</item>
++  </string-array>
++
++  <!-- Titles for Bluetooth Audio Codec LHDC Low Latency selection preference. [CHAR LIMIT=70] -->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_latency_titles">
++      <item>低延迟模式 - 关闭</item>
++      <item>低延迟模式 - 开启</item>
++  </string-array>
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Latency selection preference. [CHAR LIMIT=70]-->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_latency_summaries">
++      <item>关闭</item>
++      <item>开启</item>
++  </string-array>
++
++  <!-- Titles for Bluetooth Audio Codec LHDC Lossless selection preference. [CHAR LIMIT=70] -->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_lossless_titles">
++      <item>关闭</item>
++      <item>开启</item>
++  </string-array>
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Lossless selection preference [CHAR LIMIT=70]-->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_lossless_summaries">
++      <item>关闭</item>
++      <item>开启</item>
++  </string-array>
++
++  <!-- Titles for Bluetooth Audio Codec LHDC Lossless Raw mode selection preference. [CHAR LIMIT=70] -->
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Lossless Raw mode selection preference [CHAR LIMIT=70]-->
++  <!-- Savitech Patch - END -->
+ </resources>
+diff --git a/packages/SettingsLib/res/values-zh-rCN/strings.xml b/packages/SettingsLib/res/values-zh-rCN/strings.xml
+index 31aa12d0c9e0..1f120d8c492d 100644
+--- a/packages/SettingsLib/res/values-zh-rCN/strings.xml
++++ b/packages/SettingsLib/res/values-zh-rCN/strings.xml
+@@ -774,4 +774,30 @@
+     <string name="feminine" msgid="1529155595310784757">"阴性"</string>
+     <string name="masculine" msgid="4653978041013996303">"阳性"</string>
+     <string name="system_update_settings_list_item_title" msgid="6618098383615432484">"系统更新"</string>
++    <!-- Savitech LHDC - START -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Playback Quality -->
++    <string name="bluetooth_select_a2dp_codec_lhdc_playback_quality">蓝牙音频 LHDC 编解码器：播放质量</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Playback Quality -->
++    <string name="bluetooth_select_a2dp_codec_lhdc_playback_quality_dialog_title">选择蓝牙音频 LHDC 编解码器：播放质量</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_playback_quality_summaries">LHDC 编解码器：播放质量</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Low Latency -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency">蓝牙音频 LHDC 编解码器：低延迟</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency_dialog_titles">选择蓝牙音频 LHDC 编解码器：低延迟</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency_summaries">LHDC 编解码器：低延迟</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless">启用 LHDC-V 无损</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless: LHDC Lossless Audio -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless_dialog_titles">选择蓝牙音频 LHDC 编解码器：无损音频</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Lossless Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless_summaries">LHDC 编解码器：无损音频</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless Raw Mode -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless Raw Mode: LHDC Lossless Audio -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Lossless Raw Mode Summary -->
++    <!-- Savitech LHDC - END -->
+ </resources>
+diff --git a/packages/SettingsLib/res/values-zh-rHK/arrays.xml b/packages/SettingsLib/res/values-zh-rHK/arrays.xml
+index b77dafe1b329..b9b53b8b45a6 100644
+--- a/packages/SettingsLib/res/values-zh-rHK/arrays.xml
++++ b/packages/SettingsLib/res/values-zh-rHK/arrays.xml
+@@ -295,4 +295,61 @@
+     <item msgid="7880769915418638436">"status_bar_latest_touch"</item>
+     <item msgid="4313165186636015195">"focused_display"</item>
+   </string-array>
++  <!-- Savitech Patch - START -->
++  <!-- Titles for Bluetooth Audio Codec LHDC Playback Quality selection preference. [CHAR LIMIT=70] -->
++  <string-array name="bluetooth_a2dp_codec_lhdc_playback_quality_titles">
++      <item>连接稳定为主 (64kbps)</item>
++      <item>连接稳定为主 (128(V3)/160(V5)kbps)</item>
++      <item>连接稳定为主 (192kbps)</item>
++      <item>连接稳定为主 (256kbps)</item>
++      <item>连接稳定为主 (320kbps)</item>
++      <item>连接稳定为主 (400kbps)</item>
++      <item>平衡音质与连接质量 (500kbps)</item>
++      <item>高音质 (900kbps)</item>
++      <item>高音质 (1000kbps)</item>
++      <item>自适应最佳 (Auto Bit Rate)</item>
++  </string-array>
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Playback Quality selection preference. [CHAR LIMIT=70]-->
++  <string-array name="bluetooth_a2dp_codec_lhdc_playback_quality_summaries">
++      <item>64 kbps</item>
++      <item>128(V3)/160(V5) kbps</item>
++      <item>192 kbps</item>
++      <item>256 kbps</item>
++      <item>320 kbps</item>
++      <item>400 kbps</item>
++      <item>500 kbps</item>
++      <item>900 kbps</item>
++      <item>1000 kbps</item>
++      <item>自适应最佳</item>
++  </string-array>
++
++  <!-- Titles for Bluetooth Audio Codec LHDC Low Latency selection preference. [CHAR LIMIT=70] -->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_latency_titles">
++      <item>低延迟模式 - 关闭</item>
++      <item>低延迟模式 - 开启</item>
++  </string-array>
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Latency selection preference. [CHAR LIMIT=70]-->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_latency_summaries">
++      <item>关闭</item>
++      <item>开启</item>
++  </string-array>
++
++  <!-- Titles for Bluetooth Audio Codec LHDC Lossless selection preference. [CHAR LIMIT=70] -->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_lossless_titles">
++      <item>关闭</item>
++      <item>开启</item>
++  </string-array>
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Lossless selection preference [CHAR LIMIT=70]-->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_lossless_summaries">
++      <item>关闭</item>
++      <item>开启</item>
++  </string-array>
++
++  <!-- Titles for Bluetooth Audio Codec LHDC Lossless Raw mode selection preference. [CHAR LIMIT=70] -->
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Lossless Raw mode selection preference [CHAR LIMIT=70]-->
++  <!-- Savitech Patch - END -->
+ </resources>
+diff --git a/packages/SettingsLib/res/values-zh-rHK/strings.xml b/packages/SettingsLib/res/values-zh-rHK/strings.xml
+index 5af4a57f488a..d1b04ddb6a80 100644
+--- a/packages/SettingsLib/res/values-zh-rHK/strings.xml
++++ b/packages/SettingsLib/res/values-zh-rHK/strings.xml
+@@ -774,4 +774,30 @@
+     <string name="feminine" msgid="1529155595310784757">"女性"</string>
+     <string name="masculine" msgid="4653978041013996303">"男性"</string>
+     <string name="system_update_settings_list_item_title" msgid="6618098383615432484">"系統更新"</string>
++    <!-- Savitech LHDC - START -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Playback Quality -->
++    <string name="bluetooth_select_a2dp_codec_lhdc_playback_quality">蓝牙音频 LHDC 编解码器：播放质量</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Playback Quality -->
++    <string name="bluetooth_select_a2dp_codec_lhdc_playback_quality_dialog_title">选择蓝牙音频 LHDC 编解码器：播放质量</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_playback_quality_summaries">LHDC 编解码器：播放质量</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Low Latency -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency">蓝牙音频 LHDC 编解码器：低延迟</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency_dialog_titles">选择蓝牙音频 LHDC 编解码器：低延迟</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency_summaries">LHDC 编解码器：低延迟</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless">启用 LHDC-V 无损</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless: LHDC Lossless Audio -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless_dialog_titles">选择蓝牙音频 LHDC 编解码器：无损音频</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Lossless Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless_summaries">LHDC 编解码器：无损音频</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless Raw Mode -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless Raw Mode: LHDC Lossless Audio -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Lossless Raw Mode Summary -->
++    <!-- Savitech LHDC - END -->
+ </resources>
+diff --git a/packages/SettingsLib/res/values-zh-rTW/arrays.xml b/packages/SettingsLib/res/values-zh-rTW/arrays.xml
+index 7490c39e42dc..69f39291c682 100644
+--- a/packages/SettingsLib/res/values-zh-rTW/arrays.xml
++++ b/packages/SettingsLib/res/values-zh-rTW/arrays.xml
+@@ -295,4 +295,61 @@
+     <item msgid="7880769915418638436">"最新觸控狀態列"</item>
+     <item msgid="4313165186636015195">"focused_display"</item>
+   </string-array>
++  <!-- Savitech Patch - START -->
++  <!-- Titles for Bluetooth Audio Codec LHDC Playback Quality selection preference. [CHAR LIMIT=70] -->
++  <string-array name="bluetooth_a2dp_codec_lhdc_playback_quality_titles">
++      <item>连接稳定为主 (64kbps)</item>
++      <item>连接稳定为主 (128(V3)/160(V5)kbps)</item>
++      <item>连接稳定为主 (192kbps)</item>
++      <item>连接稳定为主 (256kbps)</item>
++      <item>连接稳定为主 (320kbps)</item>
++      <item>连接稳定为主 (400kbps)</item>
++      <item>平衡音质与连接质量 (500kbps)</item>
++      <item>高音质 (900kbps)</item>
++      <item>高音质 (1000kbps)</item>
++      <item>自适应最佳 (Auto Bit Rate)</item>
++  </string-array>
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Playback Quality selection preference. [CHAR LIMIT=70]-->
++  <string-array name="bluetooth_a2dp_codec_lhdc_playback_quality_summaries">
++      <item>64 kbps</item>
++      <item>128(V3)/160(V5) kbps</item>
++      <item>192 kbps</item>
++      <item>256 kbps</item>
++      <item>320 kbps</item>
++      <item>400 kbps</item>
++      <item>500 kbps</item>
++      <item>900 kbps</item>
++      <item>1000 kbps</item>
++      <item>自适应最佳</item>
++  </string-array>
++
++  <!-- Titles for Bluetooth Audio Codec LHDC Low Latency selection preference. [CHAR LIMIT=70] -->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_latency_titles">
++      <item>关闭</item>
++      <item>开启</item>
++  </string-array>
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Latency selection preference. [CHAR LIMIT=70]-->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_latency_summaries">
++      <item>关闭</item>
++      <item>开启</item>
++  </string-array>
++
++  <!-- Titles for Bluetooth Audio Codec LHDC Lossless selection preference. [CHAR LIMIT=70] -->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_lossless_titles">
++      <item>关闭</item>
++      <item>开启</item>
++  </string-array>
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Lossless selection preference [CHAR LIMIT=70]-->
++  <string-array name="bluetooth_enable_a2dp_codec_lhdc_lossless_summaries">
++      <item>关闭</item>
++      <item>开启</item>
++  </string-array>
++
++  <!-- Titles for Bluetooth Audio Codec LHDC Lossless Raw mode selection preference. [CHAR LIMIT=70] -->
++
++  <!-- Summaries for Bluetooth Audio Codec LHDC Lossless Raw mode selection preference [CHAR LIMIT=70]-->
++  <!-- Savitech Patch - END -->
+ </resources>
+diff --git a/packages/SettingsLib/res/values-zh-rTW/strings.xml b/packages/SettingsLib/res/values-zh-rTW/strings.xml
+index 40025e8ae12c..9f8e170b9657 100644
+--- a/packages/SettingsLib/res/values-zh-rTW/strings.xml
++++ b/packages/SettingsLib/res/values-zh-rTW/strings.xml
+@@ -774,4 +774,30 @@
+     <string name="feminine" msgid="1529155595310784757">"陰性"</string>
+     <string name="masculine" msgid="4653978041013996303">"陽性"</string>
+     <string name="system_update_settings_list_item_title" msgid="6618098383615432484">"系統更新"</string>
++    <!-- Savitech LHDC - START -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Playback Quality -->
++    <string name="bluetooth_select_a2dp_codec_lhdc_playback_quality">蓝牙音频 LHDC 编解码器：播放质量</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Playback Quality -->
++    <string name="bluetooth_select_a2dp_codec_lhdc_playback_quality_dialog_title">选择蓝牙音频 LHDC 编解码器：播放质量</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_playback_quality_summaries">LHDC 编解码器：播放质量</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Low Latency -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency">蓝牙音频 LHDC 编解码器：低延迟</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency_dialog_titles">选择蓝牙音频 LHDC 编解码器：低延迟</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency_summaries">LHDC 编解码器：低延迟</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless">启用 LHDC-V 无损</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless: LHDC Lossless Audio -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless_dialog_titles">选择蓝牙音频 LHDC 编解码器：无损音频</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Lossless Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless_summaries">LHDC 编解码器：无损音频</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless Raw Mode -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless Raw Mode: LHDC Lossless Audio -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Lossless Raw Mode Summary -->
++    <!-- Savitech LHDC - END -->
+ </resources>
+diff --git a/packages/SettingsLib/res/values/arrays.xml b/packages/SettingsLib/res/values/arrays.xml
+index 23479ed842db..0c79fe88556b 100644
+--- a/packages/SettingsLib/res/values/arrays.xml
++++ b/packages/SettingsLib/res/values/arrays.xml
+@@ -185,6 +185,10 @@
+         <item><xliff:g id="qualcomm">Qualcomm®</xliff:g> <xliff:g id="aptx_hd">aptX™ HD</xliff:g> audio</item>
+         <item>LDAC</item>
+         <item>Opus</item>
++        <!-- Savitech Patch - START -->
++        <item>Savitech® LHDC V3/V4™</item>
++        <item>Savitech® LHDC-V™</item>
++        <!-- Savitech Patch - END -->
+     </string-array>
+ 
+     <!-- Titles for Bluetooth Audio Codec Sample Rate selection preference. [CHAR LIMIT=50] -->
+@@ -194,6 +198,10 @@
+         <item>48.0 kHz</item>
+         <item>88.2 kHz</item>
+         <item>96.0 kHz</item>
++        <!-- Savitech Patch - START -->
++        <item>176.4 kHz</item>
++        <item>192.0 kHz</item>
++        <!-- Savitech Patch - END -->
+     </string-array>
+ 
+     <!-- Summaries for Bluetooth Audio Codec Sample Rate selection preference. [CHAR LIMIT=50]-->
+@@ -203,6 +211,10 @@
+         <item>48.0 kHz</item>
+         <item>88.2 kHz</item>
+         <item>96.0 kHz</item>
++        <!-- Savitech Patch - START -->
++        <item>176.4 kHz</item>
++        <item>192.0 kHz</item>
++        <!-- Savitech Patch - END -->
+     </string-array>
+ 
+     <!-- Titles for Bluetooth Audio Codec Bits Per Sample selection preference. [CHAR LIMIT=50] -->
+@@ -251,6 +263,64 @@
+         <item>Best Effort (Adaptive Bit Rate)</item>
+     </string-array>
+ 
++    <!-- Savitech Patch - START -->
++    <!-- Titles for Bluetooth Audio Codec LHDC Playback Quality selection preference. [CHAR LIMIT=70] -->
++    <string-array name="bluetooth_a2dp_codec_lhdc_playback_quality_titles">
++        <item>Optimized for Connection Quality (64kbps)</item>
++        <item>Optimized for Connection Quality (128(V3)/160(V5)kbps)</item>
++        <item>Optimized for Connection Quality (192kbps)</item>
++        <item>Optimized for Connection Quality (256kbps)</item>
++        <item>Optimized for Connection Quality (320kbps)</item>
++        <item>Optimized for Connection Quality (400kbps)</item>
++        <item>Balanced Audio And Connection Quality (500kbps)</item>
++        <item>High Audio Quality (900kbps)</item>
++        <item>High Audio Quality (1000kbps)</item>
++        <item>Best Effort (Auto Bit Rate)</item>
++    </string-array>
++
++    <!-- Summaries for Bluetooth Audio Codec LHDC Playback Quality selection preference. [CHAR LIMIT=70]-->
++    <string-array name="bluetooth_a2dp_codec_lhdc_playback_quality_summaries">
++        <item>64 kbps</item>
++        <item>128(V3)/160(V5) kbps</item>
++        <item>192 kbps</item>
++        <item>256 kbps</item>
++        <item>320 kbps</item>
++        <item>400 kbps</item>
++        <item>500 kbps</item>
++        <item>900 kbps</item>
++        <item>1000 kbps</item>
++        <item>Auto Bit Rate</item>
++    </string-array>
++
++    <!-- Titles for Bluetooth Audio Codec LHDC Low Latency selection preference. [CHAR LIMIT=70] -->
++    <string-array name="bluetooth_enable_a2dp_codec_lhdc_latency_titles">
++        <item>Low Latency Mode Disable</item>
++        <item>Low Latency Mode Enable</item>
++    </string-array>
++
++    <!-- Summaries for Bluetooth Audio Codec LHDC Latency selection preference. [CHAR LIMIT=70]-->
++    <string-array name="bluetooth_enable_a2dp_codec_lhdc_latency_summaries">
++        <item>Low Latency OFF</item>
++        <item>Low Latency ON</item>
++    </string-array>
++
++    <!-- Titles for Bluetooth Audio Codec LHDC Lossless selection preference. [CHAR LIMIT=70] -->
++    <string-array name="bluetooth_enable_a2dp_codec_lhdc_lossless_titles">
++        <item>OFF</item>
++        <item>ON</item>
++    </string-array>
++
++    <!-- Summaries for Bluetooth Audio Codec LHDC Lossless selection preference [CHAR LIMIT=70]-->
++    <string-array name="bluetooth_enable_a2dp_codec_lhdc_lossless_summaries">
++        <item>LHDC Lossless OFF</item>
++        <item>LHDC Lossless ON</item>
++    </string-array>
++
++    <!-- Titles for Bluetooth Audio Codec LHDC Lossless Raw mode selection preference. [CHAR LIMIT=70] -->
++
++    <!-- Summaries for Bluetooth Audio Codec LHDC Lossless Raw mode selection preference [CHAR LIMIT=70]-->
++    <!-- Savitech Patch - END -->
++
+     <!-- Summaries for Android Auto Bluetooth Audio Active Device status. [CHAR LIMIT=50]-->
+     <string-array name="bluetooth_audio_active_device_summaries" >
+         <!-- Status message when the device is not Active. -->
+diff --git a/packages/SettingsLib/res/values/strings.xml b/packages/SettingsLib/res/values/strings.xml
+index 9e824b8ef8d1..483791445135 100644
+--- a/packages/SettingsLib/res/values/strings.xml
++++ b/packages/SettingsLib/res/values/strings.xml
+@@ -786,6 +786,33 @@
+     <!-- UI debug setting: Select Bluetooth Audio LDAC Codec: LDAC Playback Quality -->
+     <string name="bluetooth_select_a2dp_codec_ldac_playback_quality_dialog_title">Trigger Bluetooth Audio LDAC\u000ACodec Selection: Playback Quality</string>
+ 
++    <!-- Savitech LHDC - START -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Playback Quality -->
++    <string name="bluetooth_select_a2dp_codec_lhdc_playback_quality">Bluetooth Audio LHDC Codec: Playback Quality</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Playback Quality -->
++    <string name="bluetooth_select_a2dp_codec_lhdc_playback_quality_dialog_title">Select Bluetooth Audio LHDC Codec:\u000APlayback Quality</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_playback_quality_summaries">LHDC Codec:\u000APlayback Quality</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Low Latency -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency">Bluetooth Audio LHDC Codec: Low Latency</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency_dialog_titles">Select Bluetooth Audio LHDC Codec:\u000ALatency</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Low Latency Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_latency_summaries">LHDC Codec:\u000ALow Latency</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless">Enable LHDC-V Lossless</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless: LHDC Lossless Audio -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless_dialog_titles">Select Bluetooth Audio LHDC Codec:\u000ALossless Audio</string>
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Lossless Summary -->
++    <string name="bluetooth_enable_a2dp_codec_lhdc_lossless_summaries">LHDC Codec:\u000ALossless</string>
++
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless Raw Mode -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Lossless Raw Mode: LHDC Lossless Audio -->
++    <!-- UI debug setting: Select Bluetooth Audio LHDC Codec: LHDC Lossless Raw Mode Summary -->
++    <!-- Savitech LHDC - END -->
++
+     <!-- [CHAR LIMIT=NONE] Label for displaying Bluetooth Audio Codec Parameters while streaming -->
+     <string name="bluetooth_select_a2dp_codec_streaming_label">Streaming: <xliff:g id="streaming_parameter">%1$s</xliff:g></string>
+ 
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/biometrics/UdfpsControllerTest.java b/packages/SystemUI/multivalentTests/src/com/android/systemui/biometrics/UdfpsControllerTest.java
+index fee2b4ffb4df..112446d98736 100644
+--- a/packages/SystemUI/multivalentTests/src/com/android/systemui/biometrics/UdfpsControllerTest.java
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/biometrics/UdfpsControllerTest.java
+@@ -18,6 +18,9 @@ package com.android.systemui.biometrics;
+ 
+ import static com.android.systemui.SysuiTestCaseExtKt.testKosmos;
+ 
++import static org.junit.Assert.assertFalse;
++import static org.junit.Assert.assertTrue;
++
+ import static org.mockito.ArgumentMatchers.any;
+ import static org.mockito.ArgumentMatchers.anyInt;
+ import static org.mockito.ArgumentMatchers.anyLong;
+@@ -44,6 +47,7 @@ import android.os.PowerManager;
+ import android.os.RemoteException;
+ import android.testing.TestableLooper.RunWithLooper;
+ import android.view.LayoutInflater;
++import android.view.MotionEvent;
+ import android.view.Surface;
+ import android.view.WindowManager;
+ import android.view.accessibility.AccessibilityManager;
+@@ -295,6 +299,42 @@ public class UdfpsControllerTest extends SysuiTestCase {
+         mUdfpsController.setUdfpsDisplayMode(mUdfpsDisplayMode);
+     }
+ 
++    @Test
++    public void aodInterrupt_waitsForScreenOnWhenScreenOffUnlockDisabled() throws RemoteException {
++        mContext.getOrCreateTestableResources().addOverride(
++                com.android.internal.R.bool.config_screen_off_udfps_enabled, false);
++        mOverlayController.showUdfpsOverlay(TEST_REQUEST_ID, mOpticalProps.sensorId,
++                BiometricRequestConstants.REASON_AUTH_KEYGUARD, mUdfpsOverlayControllerCallback);
++        mFgExecutor.runAllReady();
++        mScreenObserverCaptor.getValue().onScreenTurnedOff();
++
++        mUdfpsController.onAodInterrupt(100, 100, 3f, 4f);
++        assertFalse(mUdfpsController.isFingerDown());
++
++        mScreenObserverCaptor.getValue().onScreenTurnedOn();
++        assertTrue(mUdfpsController.isFingerDown());
++        mScreenObserverCaptor.getValue().onScreenTurnedOn();
++        verify(mFingerprintManager).onPointerDown(TEST_REQUEST_ID, mOpticalProps.sensorId,
++                MotionEvent.INVALID_POINTER_ID, 100f, 100f, 4f, 3f, 0f, 0L, 0L, true);
++    }
++
++    @Test
++    public void aodInterrupt_cancelledWhenOverlayHidden() throws RemoteException {
++        mContext.getOrCreateTestableResources().addOverride(
++                com.android.internal.R.bool.config_screen_off_udfps_enabled, false);
++        mOverlayController.showUdfpsOverlay(TEST_REQUEST_ID, mOpticalProps.sensorId,
++                BiometricRequestConstants.REASON_AUTH_KEYGUARD, mUdfpsOverlayControllerCallback);
++        mFgExecutor.runAllReady();
++        mScreenObserverCaptor.getValue().onScreenTurnedOff();
++        mUdfpsController.onAodInterrupt(100, 100, 3f, 4f);
++
++        mOverlayController.hideUdfpsOverlay(mOpticalProps.sensorId);
++        mFgExecutor.runAllReady();
++        mScreenObserverCaptor.getValue().onScreenTurnedOn();
++
++        assertFalse(mUdfpsController.isFingerDown());
++    }
++
+     @Test
+     public void hideUdfpsOverlay_resetsAltAuthBouncerWhenShowing() throws RemoteException {
+         // GIVEN overlay was showing and the udfps bouncer is showing
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/sections/DefaultIndicationAreaSectionTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/sections/DefaultIndicationAreaSectionTest.kt
+index 9ceabd743618..7d3e45f3820d 100644
+--- a/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/sections/DefaultIndicationAreaSectionTest.kt
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/sections/DefaultIndicationAreaSectionTest.kt
+@@ -22,16 +22,18 @@ import androidx.constraintlayout.widget.ConstraintLayout
+ import androidx.constraintlayout.widget.ConstraintSet
+ import androidx.test.ext.junit.runners.AndroidJUnit4
+ import androidx.test.filters.SmallTest
+-import com.android.systemui.Flags as AConfigFlags
+ import com.android.systemui.SysuiTestCase
++import com.android.systemui.keyguard.ui.viewmodel.DeviceEntryIconViewModel
+ import com.android.systemui.keyguard.ui.viewmodel.KeyguardIndicationAreaViewModel
+ import com.android.systemui.res.R
+ import com.android.systemui.statusbar.KeyguardIndicationController
+ import com.google.common.truth.Truth.assertThat
++import kotlinx.coroutines.flow.MutableStateFlow
+ import org.junit.Before
+ import org.junit.Test
+ import org.junit.runner.RunWith
+ import org.mockito.Mock
++import org.mockito.Mockito.`when`
+ import org.mockito.MockitoAnnotations
+ 
+ @RunWith(AndroidJUnit4::class)
+@@ -40,17 +42,21 @@ class DefaultIndicationAreaSectionTest : SysuiTestCase() {
+ 
+     @Mock private lateinit var keyguardIndicationAreaViewModel: KeyguardIndicationAreaViewModel
+     @Mock private lateinit var indicationController: KeyguardIndicationController
++    @Mock private lateinit var deviceEntryIconViewModel: DeviceEntryIconViewModel
++    private val isUdfpsSupported = MutableStateFlow(false)
+ 
+     private lateinit var underTest: DefaultIndicationAreaSection
+ 
+     @Before
+     fun setup() {
+         MockitoAnnotations.initMocks(this)
++        `when`(deviceEntryIconViewModel.isUdfpsSupported).thenReturn(isUdfpsSupported)
+         underTest =
+             DefaultIndicationAreaSection(
+                 context,
+                 keyguardIndicationAreaViewModel,
+                 indicationController,
++                { deviceEntryIconViewModel },
+             )
+     }
+ 
+@@ -61,6 +67,19 @@ class DefaultIndicationAreaSectionTest : SysuiTestCase() {
+         assertThat(constraintLayout.childCount).isGreaterThan(0)
+     }
+ 
++    @Test
++    fun applyConstraints_udfpsIndicationAboveSensor() {
++        isUdfpsSupported.value = true
++        val cs = ConstraintSet()
++        underTest.applyConstraints(cs)
++
++        val constraint = cs.getConstraint(R.id.keyguard_indication_area)
++        assertThat(constraint.layout.bottomToTop).isEqualTo(R.id.device_entry_icon_view)
++        assertThat(constraint.layout.bottomToBottom).isEqualTo(ConstraintSet.UNSET)
++        assertThat(constraint.layout.bottomMargin)
++            .isEqualTo(context.resources.getDimensionPixelSize(R.dimen.keyguard_indication_text_padding))
++    }
++
+     @Test
+     fun applyConstraints() {
+         val cs = ConstraintSet()
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/phone/DozeServiceHostTest.java b/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/phone/DozeServiceHostTest.java
+index 85dd793756bb..86c241efa97a 100644
+--- a/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/phone/DozeServiceHostTest.java
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/statusbar/phone/DozeServiceHostTest.java
+@@ -129,7 +129,8 @@ public class DozeServiceHostTest extends SysuiTestCase {
+                 mShadeLockscreenInteractor, mDozeInteractor,
+                 mKosmos.getDeviceEntryFingerprintAuthInteractor(),
+                 mKosmos.getTestScope(), mContextSpy, mAmbientDisplayConfiguration,
+-                mAodDimInteractor, mSelectedUserInteractor);
++                mAodDimInteractor, mSelectedUserInteractor,
++                mock(com.android.systemui.doze.DozeSuspendDrawController.class));
+ 
+         mDozeServiceHost.initialize(
+                 mCentralSurfaces,
+diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
+index 140bb805af52..eda06424cf83 100644
+--- a/packages/SystemUI/res/values/config.xml
++++ b/packages/SystemUI/res/values/config.xml
+@@ -20,6 +20,8 @@
+ <!-- These resources are around just to allow their values to be customized
+      for different hardware and product builds. -->
+ <resources>
++    <!-- Opt-in for device UDFPS lifecycle observers. Preserve existing UI events by default. -->
++    <bool name="config_udfpsReportOverlayLifecycle">false</bool>
+     <!-- Component to be used as the recents implementation.  Must implement the
+      RecentsImplementation interface.  This name is in the ComponentName flattened format
+      (package/class)  -->
+@@ -191,6 +193,8 @@
+ 
+     <!-- Doze: does this device support STATE_DOZE_SUSPEND?  -->
+     <bool name="doze_suspend_display_state_supported">false</bool>
++    <!-- Device opt-in: keep DRAW only until the actual AOD window frame is presented. -->
++    <bool name="doze_present_before_suspend">false</bool>
+ 
+     <!-- Doze: should the significant motion sensor be used as a pulse signal? -->
+     <bool name="doze_pulse_on_significant_motion">false</bool>
+diff --git a/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsController.java b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsController.java
+index f189327a0e3e..78ccead4af44 100644
+--- a/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsController.java
++++ b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsController.java
+@@ -152,6 +152,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+     private static final long MIN_UNCHANGED_INTERACTION_LOG_INTERVAL = 50;
+ 
+     private final Context mContext;
++    private final boolean mReportOverlayLifecycle;
+     private final Execution mExecution;
+     private final FingerprintManager mFingerprintManager;
+     @NonNull private final LayoutInflater mInflater;
+@@ -256,8 +257,9 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+         public void onScreenTurnedOn() {
+             mScreenOn = true;
+             if (mAodInterruptRunnable != null) {
+-                mAodInterruptRunnable.run();
++                final Runnable interrupt = mAodInterruptRunnable;
+                 mAodInterruptRunnable = null;
++                interrupt.run();
+             }
+         }
+ 
+@@ -732,6 +734,8 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+             MSDLPlayer msdlPlayer,
+             Lazy<SceneInteractor> sceneInteractorLazy) {
+         mContext = context;
++        mReportOverlayLifecycle = context.getResources().getBoolean(
++                com.android.systemui.res.R.bool.config_udfpsReportOverlayLifecycle);
+         mExecution = execution;
+         mVibrator = vibrator;
+         mInflater = inflater;
+@@ -865,16 +869,37 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+                     + " isn't running on keyguard. Skip show.");
+             return;
+         }
+-        final View.OnAttachStateChangeListener listener =
++        final View.OnAttachStateChangeListener wakefulnessListener =
+                 mWakefulnessLifecycle == null ? null : mOverlayAttachStateListener;
++        final int sensorId = mSensorProps.sensorId;
++        final View.OnAttachStateChangeListener listener = mReportOverlayLifecycle
++                ? new View.OnAttachStateChangeListener() {
++            @Override
++            public void onViewAttachedToWindow(View view) {
++                if (wakefulnessListener != null) wakefulnessListener.onViewAttachedToWindow(view);
++                if (mFingerprintManager != null) {
++                    mFingerprintManager.onUdfpsUiEvent(FingerprintManager.UDFPS_UI_OVERLAY_SHOWN,
++                            overlay.getRequestId(), sensorId);
++                }
++            }
++
++            @Override
++            public void onViewDetachedFromWindow(View view) {
++                if (wakefulnessListener != null) wakefulnessListener.onViewDetachedFromWindow(view);
++                if (mFingerprintManager != null) {
++                    mFingerprintManager.onUdfpsUiEvent(FingerprintManager.UDFPS_UI_OVERLAY_HIDDEN,
++                            overlay.getRequestId(), sensorId);
++                }
++            }
++        } : wakefulnessListener;
+         if (overlay.show(mOverlayParams, listener)) {
+             Log.d(TAG, "showUdfpsOverlay | adding window reason=" + requestReason);
+             mOnFingerDown = false;
+             mAttemptedToDismissKeyguard = false;
+             mOrientationListener.enable();
+-            if (mFingerprintManager != null) {
++            if (!mReportOverlayLifecycle && mFingerprintManager != null) {
+                 mFingerprintManager.onUdfpsUiEvent(FingerprintManager.UDFPS_UI_OVERLAY_SHOWN,
+-                        overlay.getRequestId(), mSensorProps.sensorId);
++                        overlay.getRequestId(), sensorId);
+             }
+         } else {
+             Log.d(TAG, "showUdfpsOverlay | the overlay is already showing");
+@@ -883,6 +908,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+ 
+     private void hideUdfpsOverlay() {
+         mExecution.assertIsMainThread();
++        mAodInterruptRunnable = null;
+ 
+         if (mOverlay != null) {
+             // Reset the controller back to its starting state.
+@@ -890,7 +916,12 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+             if (oldView != null) {
+                 onFingerUp(mOverlay.getRequestId(), oldView);
+             }
++            final long requestId = mOverlay.getRequestId();
+             final boolean removed = mOverlay.hide();
++            if (mReportOverlayLifecycle && mFingerprintManager != null) {
++                mFingerprintManager.onUdfpsUiEvent(FingerprintManager.UDFPS_UI_OVERLAY_HIDDEN,
++                        requestId, mSensorProps.sensorId);
++            }
+             mKeyguardViewManager.hideAlternateBouncer(
+                     /* updateScrim */ true,
+                     /* clearDismissAction */ false
+@@ -974,8 +1005,9 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+         };
+ 
+         if (isScreenOffUnlockEnabled() || mScreenOn) {
+-            mAodInterruptRunnable.run();
++            final Runnable interrupt = mAodInterruptRunnable;
+             mAodInterruptRunnable = null;
++            interrupt.run();
+         }
+     }
+ 
+@@ -984,7 +1016,8 @@ public class UdfpsController implements DozeReceiver, Dumpable {
+                 && Settings.Secure.getIntForUser(
+                         mContext.getContentResolver(),
+                         Settings.Secure.SCREEN_OFF_UNLOCK_UDFPS_ENABLED,
+-                        0,
++                        mContext.getResources().getBoolean(
++                                R.bool.config_screen_off_udfps_default_on) ? 1 : 0,
+                         mContext.getUserId()) != 0;
+     }
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeBrightnessHostForwarder.java b/packages/SystemUI/src/com/android/systemui/doze/DozeBrightnessHostForwarder.java
+index 29254f044105..5b195889cee6 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeBrightnessHostForwarder.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeBrightnessHostForwarder.java
+@@ -30,6 +30,7 @@ public class DozeBrightnessHostForwarder extends DozeMachine.Service.Delegate {
+ 
+     @Override
+     public void setDozeScreenBrightness(float brightness) {
++        mHost.prepareForDozeBrightnessChange();
+         super.setDozeScreenBrightness(brightness);
+         mHost.setDozeScreenBrightness(brightness);
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeHost.java b/packages/SystemUI/src/com/android/systemui/doze/DozeHost.java
+index 42ceb15f436d..c6d642eb2485 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeHost.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeHost.java
+@@ -26,6 +26,12 @@ import com.android.systemui.keyguard.shared.model.FingerprintAuthenticationStatu
+  * Interface the doze service uses to communicate with the rest of system UI.
+  */
+ public interface DozeHost {
++    /** Called before the doze service submits its desired display power state. */
++    default void onDozeScreenState(int state) {}
++
++    /** Called before submitting a new doze backlight value to the display service. */
++    default void prepareForDozeBrightnessChange() {}
++
+     void addCallback(@NonNull Callback callback);
+     void removeCallback(@NonNull Callback callback);
+     void startDozing();
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozePickupListener.java b/packages/SystemUI/src/com/android/systemui/doze/DozePickupListener.java
+new file mode 100644
+index 000000000000..51c253bcb36d
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozePickupListener.java
+@@ -0,0 +1,77 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.doze;
++
++import android.hardware.Sensor;
++import android.hardware.SensorEvent;
++import android.hardware.SensorEventListener;
++import android.hardware.SensorManager;
++import android.os.Handler;
++
++import com.android.systemui.util.wakelock.WakeLock;
++
++import java.util.function.Consumer;
++
++/** Adapts an opted-in special-trigger pickup sensor without changing its HAL metadata. */
++final class DozePickupListener {
++    private final SensorManager mManager;
++    private final Sensor mSensor;
++    private final Handler mHandler;
++    private final WakeLock mWakeLock;
++    private final Consumer<float[]> mCallback;
++    private SensorEventListener mListener;
++    private boolean mListening;
++    private long mGeneration;
++
++    DozePickupListener(SensorManager manager, Sensor sensor, Handler handler,
++            WakeLock wakeLock, Consumer<float[]> callback) {
++        if (sensor.getReportingMode() != Sensor.REPORTING_MODE_SPECIAL_TRIGGER
++                || !sensor.isWakeUpSensor()) {
++            throw new IllegalArgumentException("Pickup requires a wake-up special-trigger sensor");
++        }
++        mManager = manager;
++        mSensor = sensor;
++        mHandler = handler;
++        mWakeLock = wakeLock;
++        mCallback = callback;
++    }
++
++    // Called on the DozeSensors handler, just like the surrounding trigger registrations.
++    boolean setListening(boolean listen) {
++        if (mListening == listen) return mListening;
++        final long generation = ++mGeneration;
++        mListening = listen;
++        if (!listen) {
++            mManager.unregisterListener(mListener, mSensor);
++            mListener = null;
++            return false;
++        }
++        mListener = new SensorEventListener() {
++            @Override
++            public void onAccuracyChanged(Sensor sensor, int accuracy) {}
++
++            @Override
++            public void onSensorChanged(SensorEvent event) {
++                // The configured contract uses 1 for pickup. Put-down/other
++                // events must not wake the screen or force it back to sleep.
++                if (event.sensor != mSensor || event.values == null
++                        || event.values.length == 0 || event.values[0] != 1f) return;
++                final float[] values = event.values.clone();
++                mHandler.post(mWakeLock.wrap(() -> {
++                    // Disabling, changing users, or re-registering invalidates
++                    // both queued callbacks and events from the old listener.
++                    if (mListening && generation == mGeneration) mCallback.accept(values);
++                }));
++            }
++        };
++        if (!mManager.registerListener(mListener, mSensor,
++                SensorManager.SENSOR_DELAY_NORMAL, mHandler)) {
++            mListening = false;
++            mListener = null;
++            ++mGeneration;
++        }
++        return mListening;
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeScreenState.java b/packages/SystemUI/src/com/android/systemui/doze/DozeScreenState.java
+index 6ee0dec04c2c..f3fcf6b947c2 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeScreenState.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeScreenState.java
+@@ -130,6 +130,7 @@ public class DozeScreenState implements DozeMachine.Part {
+ 
+     @Override
+     public void destroy() {
++        mDozeHost.onDozeScreenState(Display.STATE_UNKNOWN);
+         mAuthController.removeCallback(mAuthControllerCallback);
+     }
+ 
+@@ -232,6 +233,7 @@ public class DozeScreenState implements DozeMachine.Part {
+ 
+     private void applyScreenState(int screenState) {
+         if (screenState != Display.STATE_UNKNOWN) {
++            mDozeHost.onDozeScreenState(screenState);
+             if (DEBUG) Log.d(TAG, "setDozeScreenState(" + screenState + ")");
+             mDozeService.setDozeScreenState(screenState);
+             mDozeInteractor.setDozeScreenState(screenState);
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeSensors.java b/packages/SystemUI/src/com/android/systemui/doze/DozeSensors.java
+index e81d3c3edd98..b6c10b5b771b 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeSensors.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeSensors.java
+@@ -194,19 +194,7 @@ public class DozeSensors {
+                         false /* touchCoords */,
+                         false /* touchscreen */
+                 ),
+-                new TriggerSensor(
+-                        mSensorManager.getDefaultSensor(Sensor.TYPE_PICK_UP_GESTURE),
+-                        Settings.Secure.DOZE_PICK_UP_GESTURE,
+-                        resources.getBoolean(
+-                                R.bool.config_dozePickupGestureEnabled) /* settingDef */,
+-                        config.dozePickupSensorAvailable(),
+-                        DozeLog.REASON_SENSOR_PICKUP, false /* touchCoords */,
+-                        false /* touchscreen */,
+-                        false /* ignoresSetting */,
+-                        false /* requires prox */,
+-                        true /* immediatelyReRegister */,
+-                        false /* requiresAod */
+-                ),
++                createPickupSensor(resources),
+                 new TriggerSensor(
+                         findSensor(config.doubleTapSensorType()),
+                         Settings.Secure.DOZE_DOUBLE_TAP_GESTURE,
+@@ -304,6 +292,23 @@ public class DozeSensors {
+         mDevicePostureController.addCallback(mDevicePostureCallback);
+     }
+ 
++    private TriggerSensor createPickupSensor(Resources resources) {
++        final String type = resources.getString(R.string.config_dozePickupSensorType);
++        final Sensor sensor = TextUtils.isEmpty(type)
++                ? mSensorManager.getDefaultSensor(Sensor.TYPE_PICK_UP_GESTURE)
++                : findSensor(type);
++        if (!TextUtils.isEmpty(type) && sensor != null && sensor.isWakeUpSensor()
++                && sensor.getReportingMode() == Sensor.REPORTING_MODE_SPECIAL_TRIGGER) {
++            return new SpecialTriggerPickupSensor(sensor, resources);
++        }
++        return new TriggerSensor(sensor, Settings.Secure.DOZE_PICK_UP_GESTURE,
++                resources.getBoolean(R.bool.config_dozePickupGestureEnabled),
++                mConfig.dozePickupSensorAvailable(), DozeLog.REASON_SENSOR_PICKUP,
++                false /* touchCoords */, false /* touchscreen */, false /* ignoresSetting */,
++                false /* requiresProx */, true /* immediatelyReRegister */,
++                false /* requiresAod */);
++    }
++
+     private boolean udfpsLongPressConfigured() {
+         return mUdfpsEnrolled
+                 && (mConfig.alwaysOnEnabled(mSelectedUserInteractor.getSelectedUserId())
+@@ -889,6 +894,31 @@ public class DozeSensors {
+         }
+     }
+ 
++    private final class SpecialTriggerPickupSensor extends TriggerSensor {
++        private final DozePickupListener mListener;
++
++        SpecialTriggerPickupSensor(Sensor sensor, Resources resources) {
++            super(sensor, Settings.Secure.DOZE_PICK_UP_GESTURE,
++                    resources.getBoolean(R.bool.config_dozePickupGestureEnabled),
++                    mConfig.dozePickupSensorAvailable(), DozeLog.REASON_SENSOR_PICKUP,
++                    false, false, false, false, false /* performsProxCheck */,
++                    false /* immediatelyReRegister */, false /* requiresAod */);
++            mListener = new DozePickupListener(mSensorManager, sensor, mHandler, mWakeLock,
++                    values -> {
++                        mDozeLog.traceSensor(mPulseReason);
++                        UI_EVENT_LOGGER.log(DozeSensorsUiEvent.ACTION_AMBIENT_GESTURE_PICKUP);
++                        mSensorCallback.onSensorPulse(mPulseReason,
++                                false /* sensorPerformedProxCheck */, -1, -1, values);
++                    });
++        }
++
++        @Override
++        public void updateListening() {
++            mRegistered = mListener.setListening(mConfigured && mRequested && !mDisabled
++                    && (enabledBySetting() || mIgnoresSetting));
++        }
++    }
++
+     /**
+      * A Sensor that is injected via plugin.
+      */
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeSuspendDrawController.java b/packages/SystemUI/src/com/android/systemui/doze/DozeSuspendDrawController.java
+new file mode 100644
+index 000000000000..17dc566da1c0
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeSuspendDrawController.java
+@@ -0,0 +1,234 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.systemui.doze;
++
++import android.content.Context;
++import android.hardware.SyncFence;
++import android.hardware.display.DisplayManager;
++import android.os.Handler;
++import android.os.PowerManager;
++import android.util.Log;
++import android.view.Display;
++import android.view.SurfaceControl;
++import android.view.View;
++import android.view.ViewRootImpl;
++import android.view.ViewTreeObserver;
++
++import com.android.systemui.dagger.SysUISingleton;
++import com.android.systemui.dagger.qualifiers.Background;
++import com.android.systemui.dagger.qualifiers.Main;
++import com.android.systemui.res.R;
++import com.android.window.flags.Flags;
++
++import java.time.Duration;
++import java.util.concurrent.Executor;
++
++import javax.inject.Inject;
++
++/** Optional draw lease for panels which must present a frame before entering suspend. */
++@SysUISingleton
++public final class DozeSuspendDrawController implements View.OnAttachStateChangeListener,
++        ViewTreeObserver.OnPreDrawListener, DisplayManager.DisplayListener {
++    private static final String TAG = "DozeSuspendDraw";
++    // Failure bounds only. Successful frames release the lock as soon as they are presented.
++    private static final long FAILURE_TIMEOUT_MS = 3000;
++    private static final Duration FENCE_TIMEOUT = Duration.ofSeconds(1);
++    private final boolean mEnabled;
++    private final DisplayManager mDisplays;
++    private final Handler mHandler;
++    private final Executor mBackgroundExecutor;
++    private final PowerManager.WakeLock mDrawLock;
++    private View mView;
++    private ViewTreeObserver mObserver;
++    private boolean mTargetSuspend;
++    private boolean mListening;
++    private boolean mHeld;
++    private boolean mFailed;
++    private long mGeneration;
++    private long mFrame;
++    private Runnable mTimeout;
++
++    @Inject
++    public DozeSuspendDrawController(Context context, PowerManager powerManager,
++            DisplayManager displays, @Main Handler handler, @Background Executor executor) {
++        mEnabled = context.getResources().getBoolean(R.bool.doze_present_before_suspend)
++                && Flags.sdkDesiredPresentTime();
++        mDisplays = displays;
++        mHandler = handler;
++        mBackgroundExecutor = executor;
++        mDrawLock = mEnabled
++                ? powerManager.newWakeLock(PowerManager.DRAW_WAKE_LOCK, TAG) : null;
++        if (mDrawLock != null) mDrawLock.setReferenceCounted(false);
++    }
++
++    public void setView(View view) {
++        if (!mEnabled || mView == view) return;
++        stopListening();
++        release();
++        if (mView != null) mView.removeOnAttachStateChangeListener(this);
++        mView = view;
++        mFailed = false;
++        if (mView != null) mView.addOnAttachStateChangeListener(this);
++        if (mTargetSuspend) prepare();
++    }
++
++    /** Called before DreamService submits its desired screen state. */
++    public void setScreenState(int state) {
++        if (!mEnabled) return;
++        mTargetSuspend = state == Display.STATE_DOZE_SUSPEND;
++        if (mTargetSuspend) {
++            prepare();
++        } else {
++            stopListening();
++            release();
++            mFailed = false;
++        }
++    }
++
++    /**
++     * Wake the drawing path before publishing new AOD content. A pre-draw listener alone is
++     * too late when the suspended display is not delivering the vsync needed for traversal.
++     */
++    public void onContentChanged() {
++        if (!mEnabled || !mTargetSuspend || mFailed) return;
++        // An in-flight frame predates this update. Its completion cannot release the lease
++        // before the new content is drawn. Keep the original failure deadline when coalescing.
++        ++mFrame;
++        prepare();
++    }
++
++    private void prepare() {
++        if (mFailed || mView == null || !mView.isAttachedToWindow()) return;
++        if (!mListening) {
++            mObserver = mView.getViewTreeObserver();
++            mObserver.addOnPreDrawListener(this);
++            // A16 can deliver committed-state changes separately from ordinary state changes.
++            mDisplays.registerDisplayListener(this, mHandler,
++                    DisplayManager.EVENT_TYPE_DISPLAY_CHANGED
++                            | DisplayManager.EVENT_TYPE_DISPLAY_REMOVED,
++                    DisplayManager.PRIVATE_EVENT_TYPE_DISPLAY_COMMITTED_STATE_CHANGED);
++            mListening = true;
++        }
++        acquire();
++        invalidateWhenReady();
++    }
++
++    private void acquire() {
++        if (mHeld) return;
++        mDrawLock.acquire();
++        mHeld = true;
++        final long generation = ++mGeneration;
++        mTimeout = () -> {
++            if (mHeld && generation == mGeneration) {
++                Log.w(TAG, "AOD frame did not complete; releasing draw lease");
++                fail();
++            }
++        };
++        mHandler.postDelayed(mTimeout, FAILURE_TIMEOUT_MS);
++    }
++
++    private boolean ready() {
++        final Display display = mView == null ? null : mView.getDisplay();
++        return display != null && display.getCommittedState() == Display.STATE_DOZE;
++    }
++
++    private void invalidateWhenReady() {
++        if (mHeld && ready()) mView.invalidate();
++    }
++
++    @Override
++    public boolean onPreDraw() {
++        if (!mTargetSuspend || !mListening || mFailed) return true;
++        // Also protect natural AOD updates (clock/notification), not a periodic forced refresh.
++        acquire();
++        if (!ready()) return false;
++        final ViewRootImpl root = mView.getViewRootImpl();
++        if (root == null || !mView.isHardwareAccelerated()) {
++            Log.w(TAG, "No hardware AOD window; releasing draw lease");
++            fail();
++            return true;
++        }
++        final long generation = mGeneration;
++        final long frame = ++mFrame;
++        try (SurfaceControl.Transaction transaction = new SurfaceControl.Transaction()) {
++            transaction.addTransactionCompletedListener(mBackgroundExecutor, stats -> {
++                boolean presented = false;
++                try (SyncFence fence = stats.getPresentFence()) {
++                    presented = stats.getLatchTimeNanos() > 0 && fence.isValid()
++                            && fence.await(FENCE_TIMEOUT)
++                            && fence.getSignalTime() >= 0
++                            && fence.getSignalTime() != SyncFence.SIGNAL_TIME_PENDING;
++                } catch (RuntimeException exception) {
++                    Log.w(TAG, "Cannot observe AOD present fence", exception);
++                }
++                final boolean success = presented;
++                mHandler.post(() -> {
++                    // Late completions must not release a newer draw or a later AOD session.
++                    if (mHeld && mGeneration == generation && mFrame == frame) {
++                        if (success) {
++                            release();
++                        } else {
++                            Log.w(TAG, "AOD present fence missing or failed");
++                            fail();
++                        }
++                    }
++                });
++            });
++            // Merge with this window's actual next buffer; an empty standalone transaction
++            // or a committed callback alone does not prove the AOD frame was presented.
++            root.applyTransactionOnDraw(transaction);
++        } catch (RuntimeException exception) {
++            Log.w(TAG, "Cannot attach AOD completion to draw", exception);
++            fail();
++        }
++        return true;
++    }
++
++    private void release() {
++        ++mGeneration;
++        if (mTimeout != null) mHandler.removeCallbacks(mTimeout);
++        mTimeout = null;
++        if (mHeld) {
++            mHeld = false;
++            mDrawLock.release();
++        }
++    }
++
++    private void fail() {
++        // Do not turn failed/repeated pre-draw callbacks into an endless wake-lock retry loop.
++        mFailed = true;
++        stopListening();
++        release();
++    }
++
++    private void stopListening() {
++        if (!mListening) return;
++        mListening = false;
++        mDisplays.unregisterDisplayListener(this);
++        if (mObserver != null && mObserver.isAlive()) mObserver.removeOnPreDrawListener(this);
++        mObserver = null;
++    }
++
++    @Override public void onViewAttachedToWindow(View view) {
++        mFailed = false;
++        if (mTargetSuspend) prepare();
++    }
++    @Override public void onViewDetachedFromWindow(View view) {
++        stopListening();
++        release();
++    }
++    @Override public void onDisplayAdded(int id) { }
++    @Override public void onDisplayChanged(int id) {
++        if (mView != null && mView.getDisplay() != null
++                && mView.getDisplay().getDisplayId() == id) invalidateWhenReady();
++    }
++    @Override public void onDisplayRemoved(int id) {
++        if (mView == null || mView.getDisplay() == null
++                || mView.getDisplay().getDisplayId() == id) {
++            stopListening();
++            release();
++        }
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/DefaultIndicationAreaSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/DefaultIndicationAreaSection.kt
+index 5bf56e8de9a7..f0be902a5258 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/DefaultIndicationAreaSection.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/DefaultIndicationAreaSection.kt
+@@ -24,10 +24,12 @@ import androidx.constraintlayout.widget.ConstraintSet
+ import com.android.systemui.keyguard.shared.model.KeyguardSection
+ import com.android.systemui.keyguard.ui.binder.KeyguardIndicationAreaBinder
+ import com.android.systemui.keyguard.ui.view.KeyguardIndicationArea
++import com.android.systemui.keyguard.ui.viewmodel.DeviceEntryIconViewModel
+ import com.android.systemui.keyguard.ui.viewmodel.KeyguardIndicationAreaViewModel
+ import com.android.systemui.res.R
+ import com.android.systemui.shade.ShadeDisplayAware
+ import com.android.systemui.statusbar.KeyguardIndicationController
++import dagger.Lazy
+ import javax.inject.Inject
+ import kotlinx.coroutines.DisposableHandle
+ 
+@@ -37,6 +39,7 @@ constructor(
+     @ShadeDisplayAware private val context: Context,
+     private val keyguardIndicationAreaViewModel: KeyguardIndicationAreaViewModel,
+     private val indicationController: KeyguardIndicationController,
++    private val deviceEntryIconViewModel: Lazy<DeviceEntryIconViewModel>,
+ ) : KeyguardSection() {
+     private val indicationAreaViewId = R.id.keyguard_indication_area
+     private var indicationAreaHandle: DisposableHandle? = null
+@@ -59,13 +62,25 @@ constructor(
+         constraintSet.apply {
+             constrainWidth(indicationAreaViewId, ViewGroup.LayoutParams.MATCH_PARENT)
+             constrainHeight(indicationAreaViewId, ViewGroup.LayoutParams.WRAP_CONTENT)
+-            connect(
+-                indicationAreaViewId,
+-                ConstraintSet.BOTTOM,
+-                ConstraintSet.PARENT_ID,
+-                ConstraintSet.BOTTOM,
+-                context.resources.getDimensionPixelSize(R.dimen.keyguard_indication_margin_bottom)
+-            )
++            if (deviceEntryIconViewModel.get().isUdfpsSupported.value) {
++                // The icon is positioned using the scaled sensor bounds by DefaultDeviceEntrySection.
++                // Keep the entire indication area above it, including multi-line charging messages.
++                connect(
++                    indicationAreaViewId,
++                    ConstraintSet.BOTTOM,
++                    R.id.device_entry_icon_view,
++                    ConstraintSet.TOP,
++                    context.resources.getDimensionPixelSize(R.dimen.keyguard_indication_text_padding),
++                )
++            } else {
++                connect(
++                    indicationAreaViewId,
++                    ConstraintSet.BOTTOM,
++                    ConstraintSet.PARENT_ID,
++                    ConstraintSet.BOTTOM,
++                    context.resources.getDimensionPixelSize(R.dimen.keyguard_indication_margin_bottom),
++                )
++            }
+             connect(
+                 indicationAreaViewId,
+                 ConstraintSet.START,
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/NotificationStackScrollLayoutSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/NotificationStackScrollLayoutSection.kt
+index fc26d18fde6b..c9db4f2f2f95 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/NotificationStackScrollLayoutSection.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/NotificationStackScrollLayoutSection.kt
+@@ -45,8 +45,8 @@ constructor(
+     private var disposableHandle: DisposableHandle? = null
+ 
+     /**
+-     * Align the notification placeholder bottom to the top of either the lock icon or the ambient
+-     * indication area, whichever is higher.
++     * Keep notifications above the lock icon and both indication areas, including UDFPS indications
++     * that are positioned above the sensor.
+      */
+     protected fun addNotificationPlaceholderBarrier(constraintSet: ConstraintSet) {
+         constraintSet.apply {
+@@ -54,7 +54,11 @@ constructor(
+                 R.id.nssl_placeholder_barrier_bottom,
+                 Barrier.TOP,
+                 0,
+-                *intArrayOf(R.id.device_entry_icon_view, R.id.ambient_indication_container),
++                *intArrayOf(
++                    R.id.device_entry_icon_view,
++                    R.id.ambient_indication_container,
++                    R.id.keyguard_indication_area,
++                ),
+             )
+             connect(placeHolderId, BOTTOM, R.id.nssl_placeholder_barrier_bottom, TOP)
+         }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
+index d51220de2a93..7c8f59247342 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
+@@ -46,6 +46,7 @@ import com.android.systemui.display.DisplayExtensionsKt;
+ import com.android.systemui.doze.DozeHost;
+ import com.android.systemui.doze.DozeLog;
+ import com.android.systemui.doze.DozeReceiver;
++import com.android.systemui.doze.DozeSuspendDrawController;
+ import com.android.systemui.keyguard.WakefulnessLifecycle;
+ import com.android.systemui.keyguard.domain.interactor.AodDimInteractor;
+ import com.android.systemui.keyguard.domain.interactor.DozeInteractor;
+@@ -130,6 +131,7 @@ public final class DozeServiceHost implements DozeHost {
+     private final AmbientDisplayConfiguration mAmbientDisplayConfiguration;
+     private final AodDimInteractor mAodDimInteractor;
+     private final SelectedUserInteractor mSelectedUserInteractor;
++    private final DozeSuspendDrawController mDozeSuspendDrawController;
+ 
+     @Inject
+     public DozeServiceHost(DozeLog dozeLog, PowerManager powerManager,
+@@ -152,7 +154,8 @@ public final class DozeServiceHost implements DozeHost {
+             Context context,
+             AmbientDisplayConfiguration ambientDisplayConfiguration,
+             AodDimInteractor aodDimInteractor,
+-            SelectedUserInteractor selectedUserInteractor) {
++            SelectedUserInteractor selectedUserInteractor,
++            DozeSuspendDrawController dozeSuspendDrawController) {
+         super();
+         mDozeLog = dozeLog;
+         mPowerManager = powerManager;
+@@ -179,6 +182,7 @@ public final class DozeServiceHost implements DozeHost {
+         mAmbientDisplayConfiguration = ambientDisplayConfiguration;
+         mAodDimInteractor = aodDimInteractor;
+         mSelectedUserInteractor = selectedUserInteractor;
++        mDozeSuspendDrawController = dozeSuspendDrawController;
+     }
+ 
+     // TODO: we should try to not pass status bar in here if we can avoid it.
+@@ -194,6 +198,7 @@ public final class DozeServiceHost implements DozeHost {
+         mCentralSurfaces = centralSurfaces;
+         mStatusBarKeyguardViewManager = statusBarKeyguardViewManager;
+         mNotificationShadeWindowViewController = notificationShadeWindowViewController;
++        mDozeSuspendDrawController.setView(notificationShadeWindowViewController.getView());
+         mAmbientIndicationContainer = ambientIndicationContainer;
+     }
+ 
+@@ -362,6 +367,7 @@ public final class DozeServiceHost implements DozeHost {
+ 
+     @Override
+     public void stopDozing() {
++        mDozeSuspendDrawController.setScreenState(android.view.Display.STATE_UNKNOWN);
+         if (mDozingRequested) {
+             mDozingRequested = false;
+             updateDozing();
+@@ -385,6 +391,8 @@ public final class DozeServiceHost implements DozeHost {
+     @MainThread
+     public void dozeTimeTick() {
+         TraceUtils.trace("DozeServiceHost#dozeTimeTick", () -> {
++            mDozeSuspendDrawController.onContentChanged();
++            mKeyguardUpdateMonitor.triggerTimeUpdate();
+             mDozeInteractor.dozeTimeTick();
+             mAuthController.dozeTimeTick();
+             if (mAmbientIndicationContainer instanceof DozeReceiver) {
+@@ -394,6 +402,16 @@ public final class DozeServiceHost implements DozeHost {
+         });
+     }
+ 
++    @Override
++    public void onDozeScreenState(int state) {
++        mDozeSuspendDrawController.setScreenState(state);
++    }
++
++    @Override
++    public void prepareForDozeBrightnessChange() {
++        mDozeSuspendDrawController.onContentChanged();
++    }
++
+     @Override
+     public boolean isPowerSaveActive() {
+         return mBatteryController.isAodPowerSave();
+@@ -483,6 +501,7 @@ public final class DozeServiceHost implements DozeHost {
+ 
+     @Override
+     public void setAodDimmingScrim(float scrimOpacity) {
++        mDozeSuspendDrawController.onContentChanged();
+         mDozeLog.traceSetAodDimmingScrim(scrimOpacity);
+         if (SceneContainerFlag.isEnabled()) {
+             mAodDimInteractor.setDimAmount(scrimOpacity);
+@@ -496,6 +515,7 @@ public final class DozeServiceHost implements DozeHost {
+         if (!SceneContainerFlag.isEnabled()) {
+             return;
+         }
++        mDozeSuspendDrawController.onContentChanged();
+         mDozeLog.traceSetAodWallpaperDimmingScrim(scrimOpacity);
+         mAodDimInteractor.setWallpaperDimAmount(scrimOpacity);
+     }
+diff --git a/packages/SystemUI/tests/src/com/android/systemui/doze/DozeTriggersTest.java b/packages/SystemUI/tests/src/com/android/systemui/doze/DozeTriggersTest.java
+index a8f1ce69434a..d95b91a5367f 100644
+--- a/packages/SystemUI/tests/src/com/android/systemui/doze/DozeTriggersTest.java
++++ b/packages/SystemUI/tests/src/com/android/systemui/doze/DozeTriggersTest.java
+@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.anyString;
+ import static org.mockito.ArgumentMatchers.eq;
+ import static org.mockito.Mockito.clearInvocations;
+ import static org.mockito.Mockito.doAnswer;
++import static org.mockito.Mockito.inOrder;
+ import static org.mockito.Mockito.mock;
+ import static org.mockito.Mockito.never;
+ import static org.mockito.Mockito.spy;
+@@ -75,6 +76,7 @@ import org.junit.Test;
+ import org.junit.runner.RunWith;
+ import org.mockito.ArgumentCaptor;
+ import org.mockito.Captor;
++import org.mockito.InOrder;
+ import org.mockito.Mock;
+ import org.mockito.Mockito;
+ import org.mockito.MockitoAnnotations;
+@@ -399,6 +401,59 @@ public class DozeTriggersTest extends SysuiTestCase {
+         verify(mMachine).requestPulse(DozeLog.REASON_SENSOR_UDFPS_LONG_PRESS);
+     }
+ 
++    @Test
++    @EnableFlags(android.hardware.biometrics.Flags.FLAG_SCREEN_OFF_UNLOCK_UDFPS)
++    public void udfpsLongpress_screenOffUnlock_keepsDozingUntilAuthentication() {
++        when(mMachine.getState()).thenReturn(DozeMachine.State.DOZE);
++        when(mConfig.screenOffUdfpsEnabled(anyInt())).thenReturn(true);
++        mTriggers.onScreenState(Display.STATE_OFF);
++
++        mTriggers.onSensor(DozeLog.REASON_SENSOR_UDFPS_LONG_PRESS, false, 100, 100,
++                new float[]{0, 1, 2, 3, 4});
++
++        verify(mMachine).requestPulse(DozeLog.REASON_SENSOR_UDFPS_LONG_PRESS);
++        verify(mMachine, never()).wakeUp(anyInt());
++        verify(mAuthController, never()).onAodInterrupt(anyInt(), anyInt(), anyFloat(), anyFloat());
++        mTriggers.onScreenState(Display.STATE_ON);
++        verify(mAuthController).onAodInterrupt(100, 100, 3, 4);
++        clearInvocations(mAuthController);
++        mTriggers.onScreenState(Display.STATE_ON);
++        verify(mAuthController, never()).onAodInterrupt(anyInt(), anyInt(), anyFloat(), anyFloat());
++    }
++
++    @Test
++    @EnableFlags(android.hardware.biometrics.Flags.FLAG_SCREEN_OFF_UNLOCK_UDFPS)
++    public void udfpsLongpress_aodWithScreenOffUnlock_keepsPulsePath() {
++        // GIVEN AOD is visible and screen-off UDFPS is enabled
++        when(mMachine.getState()).thenReturn(DOZE_AOD);
++        when(mConfig.screenOffUdfpsEnabled(anyInt())).thenReturn(true);
++        clearInvocations(mMachine);
++
++        // WHEN udfps long press is triggered
++        mTriggers.onSensor(DozeLog.REASON_SENSOR_UDFPS_LONG_PRESS, false, 100, 100,
++                new float[]{0, 1, 2, 3, 4});
++
++        // THEN preserve the existing AOD path
++        verify(mMachine).requestPulse(DozeLog.REASON_SENSOR_UDFPS_LONG_PRESS);
++        verify(mMachine, never()).wakeUp(DozeLog.REASON_SENSOR_UDFPS_LONG_PRESS);
++    }
++
++    @Test
++    @EnableFlags(android.hardware.biometrics.Flags.FLAG_SCREEN_OFF_UNLOCK_UDFPS)
++    public void udfpsLongpress_aodPausedWithScreenOffUnlock_keepsPulsePath() {
++        // GIVEN AOD is paused and screen-off UDFPS is enabled
++        when(mMachine.getState()).thenReturn(DozeMachine.State.DOZE_AOD_PAUSED);
++        when(mConfig.screenOffUdfpsEnabled(anyInt())).thenReturn(true);
++
++        // WHEN udfps long press is triggered
++        mTriggers.onSensor(DozeLog.REASON_SENSOR_UDFPS_LONG_PRESS, false, 100, 100,
++                new float[]{0, 1, 2, 3, 4});
++
++        // THEN preserve the existing paused-AOD path
++        verify(mMachine).requestPulse(DozeLog.REASON_SENSOR_UDFPS_LONG_PRESS);
++        verify(mMachine, never()).wakeUp(DozeLog.REASON_SENSOR_UDFPS_LONG_PRESS);
++    }
++
+     @Test
+     public void udfpsLongpress_whileAlreadyPulsingWithoutUI() {
+         // GIVEN device is already pulsing auth UI
+diff --git a/packages/SystemUI/tests/utils/src/com/android/systemui/statusbar/phone/DozeServiceHostKosmos.kt b/packages/SystemUI/tests/utils/src/com/android/systemui/statusbar/phone/DozeServiceHostKosmos.kt
+index 4d0d2209dc73..bca2aaeadf74 100644
+--- a/packages/SystemUI/tests/utils/src/com/android/systemui/statusbar/phone/DozeServiceHostKosmos.kt
++++ b/packages/SystemUI/tests/utils/src/com/android/systemui/statusbar/phone/DozeServiceHostKosmos.kt
+@@ -65,5 +65,8 @@ val Kosmos.dozeServiceHost: DozeServiceHost by
+             ambientDisplayConfiguration,
+             aodDimInteractor,
+             selectedUserInteractor,
++            org.mockito.Mockito.mock(
++                com.android.systemui.doze.DozeSuspendDrawController::class.java
++            ),
+         )
+     }
+diff --git a/services/core/java/com/android/server/biometrics/sensors/BiometricStateCallback.java b/services/core/java/com/android/server/biometrics/sensors/BiometricStateCallback.java
+index a4b0a0eece5b..99e148784eea 100644
+--- a/services/core/java/com/android/server/biometrics/sensors/BiometricStateCallback.java
++++ b/services/core/java/com/android/server/biometrics/sensors/BiometricStateCallback.java
+@@ -34,6 +34,8 @@ import android.os.UserManager;
+ import android.util.Slog;
+ 
+ import com.android.server.biometrics.Utils;
++import com.android.server.biometrics.sensors.fingerprint.Udfps;
++import com.android.server.biometrics.sensors.fingerprint.UdfpsLifecycle;
+ 
+ import java.util.Collections;
+ import java.util.List;
+@@ -110,10 +112,19 @@ public class BiometricStateCallback<T extends BiometricServiceProvider<P>,
+         Slog.d(TAG, "State updated from " + previousBiometricState + " to " + mBiometricState
+                 + ", client " + client);
+         notifyBiometricStateListeners(mBiometricState);
++        final UdfpsLifecycle observer = UdfpsLifecycle.get();
++        if (observer != null && client instanceof Udfps && mBiometricState != STATE_IDLE) {
++            observer.onOperationStarted(client.getSensorId(), client.getRequestId(),
++                    client.getTargetUserId(), mBiometricState);
++        }
+     }
+ 
+     @Override
+     public void onClientFinished(@NonNull BaseClientMonitor client, boolean success) {
++        final UdfpsLifecycle observer = UdfpsLifecycle.get();
++        if (observer != null && client instanceof Udfps) {
++            observer.onOperationFinished(client.getSensorId(), client.getRequestId());
++        }
+         mBiometricState = STATE_IDLE;
+         Slog.d(TAG, "Client finished, state updated to " + mBiometricState + ", client "
+                 + client);
+@@ -218,4 +229,4 @@ public class BiometricStateCallback<T extends BiometricServiceProvider<P>,
+             Slog.w(TAG, "No dead listeners found");
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
+index 29c12675361a..4a5f452dc5ba 100644
+--- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
++++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/FingerprintService.java
+@@ -672,6 +672,8 @@ public class FingerprintService extends SystemService {
+                         }
+                     }
+                 } else {
++                    final UdfpsLifecycle observer = UdfpsLifecycle.get();
++                    if (observer != null) observer.dump(pw);
+                     for (ServiceProvider provider : mRegistry.getProviders()) {
+                         for (FingerprintSensorPropertiesInternal props
+                                 : provider.getSensorProperties()) {
+diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/UdfpsLifecycle.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/UdfpsLifecycle.java
+new file mode 100644
+index 000000000000..d3059f9b9e99
+--- /dev/null
++++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/UdfpsLifecycle.java
+@@ -0,0 +1,60 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.server.biometrics.sensors.fingerprint;
++
++import android.annotation.Nullable;
++import android.view.Display;
++
++import com.android.server.LocalServices;
++
++import java.io.PrintWriter;
++
++/**
++ * Optional device UDFPS lifecycle observer. Implementations must enqueue work and must not
++ * perform binder transactions from these callbacks. No observer is installed by default.
++ * Authentication decisions and HAL session calls remain with the biometric framework.
++ */
++public abstract class UdfpsLifecycle {
++    private static volatile DisplayState sDefaultDisplayState;
++
++    @Nullable
++    public static UdfpsLifecycle get() {
++        return LocalServices.getService(UdfpsLifecycle.class);
++    }
++
++    public abstract void onOperationStarted(int sensorId, long requestId, int userId, int state);
++    public abstract void onOperationFinished(int sensorId, long requestId);
++    public abstract void onOverlayChanged(int sensorId, long requestId, boolean attached);
++    public abstract void onControllerUnavailable();
++    public abstract void onHalUnavailable(int sensorId);
++    public abstract void onLockoutChanged(int sensorId, int userId, int mode);
++    public abstract void onDisplayChanged(DisplayState state);
++    public abstract void dump(PrintWriter writer);
++
++    /** Desired display state and existence of the framework ColorFade surface, not HBM state. */
++    public static final class DisplayState {
++        public final int state;
++        public final boolean colorFade;
++
++        private DisplayState(int state, boolean colorFade) {
++            this.state = state;
++            this.colorFade = colorFade;
++        }
++    }
++
++    @Nullable
++    public static DisplayState getDefaultDisplayState() {
++        return sDefaultDisplayState;
++    }
++
++    /** Called on the display power thread; observers must never block that thread. */
++    public static void dispatchDisplayChanged(int displayId, int state, boolean colorFade) {
++        if (displayId != Display.DEFAULT_DISPLAY) return;
++        final DisplayState snapshot = new DisplayState(state, colorFade);
++        sDefaultDisplayState = snapshot;
++        final UdfpsLifecycle observer = get();
++        if (observer != null) observer.onDisplayChanged(snapshot);
++    }
++}
+diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/AidlResponseHandler.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/AidlResponseHandler.java
+index ef27457d5114..076bf2152504 100644
+--- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/AidlResponseHandler.java
++++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/AidlResponseHandler.java
+@@ -40,6 +40,7 @@ import com.android.server.biometrics.sensors.LockoutResetDispatcher;
+ import com.android.server.biometrics.sensors.LockoutTracker;
+ import com.android.server.biometrics.sensors.RemovalConsumer;
+ import com.android.server.biometrics.sensors.fingerprint.FingerprintUtils;
++import com.android.server.biometrics.sensors.fingerprint.UdfpsLifecycle;
+ 
+ import java.util.ArrayList;
+ import java.util.function.Consumer;
+@@ -203,16 +204,28 @@ public class AidlResponseHandler extends ISessionCallback.Stub {
+ 
+     @Override
+     public void onLockoutTimed(long durationMillis) {
++        final UdfpsLifecycle observer = UdfpsLifecycle.get();
++        if (observer != null) {
++            observer.onLockoutChanged(mSensorId, mUserId, LockoutTracker.LOCKOUT_TIMED);
++        }
+         handleResponse(LockoutConsumer.class, (c) -> c.onLockoutTimed(durationMillis));
+     }
+ 
+     @Override
+     public void onLockoutPermanent() {
++        final UdfpsLifecycle observer = UdfpsLifecycle.get();
++        if (observer != null) {
++            observer.onLockoutChanged(mSensorId, mUserId, LockoutTracker.LOCKOUT_PERMANENT);
++        }
+         handleResponse(LockoutConsumer.class, LockoutConsumer::onLockoutPermanent);
+     }
+ 
+     @Override
+     public void onLockoutCleared() {
++        final UdfpsLifecycle observer = UdfpsLifecycle.get();
++        if (observer != null) {
++            observer.onLockoutChanged(mSensorId, mUserId, LockoutTracker.LOCKOUT_NONE);
++        }
+         handleResponse(FingerprintResetLockoutClient.class,
+                 FingerprintResetLockoutClient::onLockoutCleared,
+                 (c) -> FingerprintResetLockoutClient.resetLocalLockoutStateToNone(
+diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java
+index bc8d477e49cd..a226bb155149 100644
+--- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java
++++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintProvider.java
+@@ -84,6 +84,7 @@ import com.android.server.biometrics.sensors.fingerprint.GestureAvailabilityDisp
+ import com.android.server.biometrics.sensors.fingerprint.PowerPressHandler;
+ import com.android.server.biometrics.sensors.fingerprint.ServiceProvider;
+ import com.android.server.biometrics.sensors.fingerprint.Udfps;
++import com.android.server.biometrics.sensors.fingerprint.UdfpsLifecycle;
+ import com.android.server.biometrics.sensors.fingerprint.hidl.HidlToAidlSensorAdapter;
+ 
+ import org.json.JSONArray;
+@@ -131,6 +132,7 @@ public class FingerprintProvider implements IBinder.DeathRecipient, ServiceProvi
+     @NonNull private final Function<String, IFingerprint> mGetIFingerprint;
+     @Nullable private IFingerprint mDaemon;
+     @Nullable private IUdfpsOverlayController mUdfpsOverlayController;
++    @Nullable private IBinder.DeathRecipient mUdfpsOverlayDeathRecipient;
+     private final AuthSessionCoordinator mAuthSessionCoordinator;
+     @Nullable private AuthenticationStatsCollector mAuthenticationStatsCollector;
+     @Nullable private IVirtualHal mVhal;
+@@ -800,13 +802,54 @@ public class FingerprintProvider implements IBinder.DeathRecipient, ServiceProvi
+                         Slog.e(getTag(), "onUdfpsUiEvent received during client: " + client);
+                         return;
+                     }
++                    final UdfpsLifecycle observer = UdfpsLifecycle.get();
++                    if (observer != null && (event == FingerprintManager.UDFPS_UI_OVERLAY_SHOWN
++                            || event == FingerprintManager.UDFPS_UI_OVERLAY_HIDDEN)) {
++                        observer.onLockoutChanged(sensorId, client.getTargetUserId(),
++                                getLockoutModeForUser(sensorId, client.getTargetUserId()));
++                        observer.onOverlayChanged(sensorId, requestId,
++                                event == FingerprintManager.UDFPS_UI_OVERLAY_SHOWN);
++                    }
++                    // This framework lifecycle event is not a HAL UI event.
++                    if (event == FingerprintManager.UDFPS_UI_OVERLAY_HIDDEN) return;
+                     ((Udfps) client).onUdfpsUiEvent(event);
+                 });
+     }
+ 
+     @Override
+     public void setUdfpsOverlayController(@NonNull IUdfpsOverlayController controller) {
+-        mUdfpsOverlayController = controller;
++        final UdfpsLifecycle observer = UdfpsLifecycle.get();
++        if (observer == null) {
++            mUdfpsOverlayController = controller;
++            return;
++        }
++        mHandler.post(() -> {
++            if (mUdfpsOverlayController != null
++                    && mUdfpsOverlayController.asBinder() == controller.asBinder()) return;
++            if (mUdfpsOverlayController != null && mUdfpsOverlayDeathRecipient != null) {
++                try {
++                    mUdfpsOverlayController.asBinder().unlinkToDeath(
++                            mUdfpsOverlayDeathRecipient, 0);
++                } catch (java.util.NoSuchElementException e) {
++                    Slog.w(getTag(), "Previous UDFPS controller death callback already removed");
++                }
++                observer.onControllerUnavailable();
++            }
++            final IBinder binder = controller.asBinder();
++            mUdfpsOverlayDeathRecipient = () -> mHandler.post(() -> {
++                if (mUdfpsOverlayController != null
++                        && mUdfpsOverlayController.asBinder() == binder) {
++                    observer.onControllerUnavailable();
++                }
++            });
++            try {
++                binder.linkToDeath(mUdfpsOverlayDeathRecipient, 0);
++            } catch (RemoteException e) {
++                observer.onControllerUnavailable();
++                Slog.w(getTag(), "UDFPS overlay controller is already dead", e);
++            }
++            mUdfpsOverlayController = controller;
++        });
+     }
+ 
+     @Override
+@@ -911,6 +954,8 @@ public class FingerprintProvider implements IBinder.DeathRecipient, ServiceProvi
+             for (int i = 0; i < mFingerprintSensors.size(); i++) {
+                 final Sensor sensor = mFingerprintSensors.valueAt(i);
+                 final int sensorId = mFingerprintSensors.keyAt(i);
++                final UdfpsLifecycle observer = UdfpsLifecycle.get();
++                if (observer != null) observer.onHalUnavailable(sensorId);
+                 final PerformanceTracker performanceTracker = PerformanceTracker.getInstanceForSensorId(
+                         sensorId);
+                 if (performanceTracker != null) {
+diff --git a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintResetLockoutClient.java b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintResetLockoutClient.java
+index 81a3d8394435..fc6c93344d21 100644
+--- a/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintResetLockoutClient.java
++++ b/services/core/java/com/android/server/biometrics/sensors/fingerprint/aidl/FingerprintResetLockoutClient.java
+@@ -34,6 +34,7 @@ import com.android.server.biometrics.sensors.ErrorConsumer;
+ import com.android.server.biometrics.sensors.HalClientMonitor;
+ import com.android.server.biometrics.sensors.LockoutResetDispatcher;
+ import com.android.server.biometrics.sensors.LockoutTracker;
++import com.android.server.biometrics.sensors.fingerprint.UdfpsLifecycle;
+ 
+ import java.util.function.Supplier;
+ 
+@@ -115,6 +116,10 @@ public class FingerprintResetLockoutClient extends HalClientMonitor<AidlSession>
+             @Authenticators.Types int biometricStrength, long requestId) {
+         lockoutTracker.resetFailedAttemptsForUser(true /* clearAttemptCounter */, userId);
+         lockoutTracker.setLockoutModeForUser(userId, LockoutTracker.LOCKOUT_NONE);
++        final UdfpsLifecycle observer = UdfpsLifecycle.get();
++        if (observer != null) {
++            observer.onLockoutChanged(sensorId, userId, LockoutTracker.LOCKOUT_NONE);
++        }
+         lockoutResetDispatcher.notifyLockoutResetCallbacks(sensorId);
+         authSessionCoordinator.resetLockoutFor(userId, biometricStrength, requestId);
+     }
+diff --git a/services/core/java/com/android/server/display/BrightnessBacklightRange.java b/services/core/java/com/android/server/display/BrightnessBacklightRange.java
+new file mode 100644
+index 000000000000..85d6dc53deb7
+--- /dev/null
++++ b/services/core/java/com/android/server/display/BrightnessBacklightRange.java
+@@ -0,0 +1,23 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.server.display;
++
++/** Conversion between the affine logical/raw ranges used by a normal DDC brightness map. */
++public final class BrightnessBacklightRange {
++    public static boolean isValid(float min, float max) {
++        return Float.isFinite(min) && Float.isFinite(max) && min >= 0 && max <= 1 && min < max;
++    }
++
++    /** Preserve the HAL input, clamping only if the new physical range cannot represent it. */
++    public static float convert(float brightness, float oldMin, float oldMax, float newMin, float newMax) {
++        if (!isValid(oldMin, oldMax) || !isValid(newMin, newMax)
++                || !Float.isFinite(brightness) || brightness < 0 || brightness > 1) {
++            return Float.NaN;
++        }
++        if (oldMin == newMin && oldMax == newMax) return brightness;
++        float raw = oldMin + brightness * (oldMax - oldMin);
++        return Math.max(0, Math.min(1, (raw - newMin) / (newMax - newMin)));
++    }
++}
+diff --git a/services/core/java/com/android/server/display/DeviceDozeBrightnessController.java b/services/core/java/com/android/server/display/DeviceDozeBrightnessController.java
+new file mode 100644
+index 000000000000..c437bb023cda
+--- /dev/null
++++ b/services/core/java/com/android/server/display/DeviceDozeBrightnessController.java
+@@ -0,0 +1,38 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.server.display;
++
++import android.content.Context;
++import android.util.Slog;
++
++/**
++ * Optional device doze backlight route. No panel commands or brightness values belong here.
++ *
++ * Constructed under the display lock: constructors must not perform IO. Apply/restore run in
++ * LocalDisplayAdapter's returned power-work Runnable, outside the global display lock, ordered
++ * with normal backlight and power commands. They must finish their commands before returning;
++ * queuing an unacknowledged write could change the panel after a later power transition.
++ * @hide
++ */
++public abstract class DeviceDozeBrightnessController {
++    public abstract boolean handlesDozeBrightness(int state);
++    public abstract void applyDozeBrightness(float brightness, float defaultDozeBrightness);
++    public abstract void onNormalBrightnessApplied();
++
++    public static DeviceDozeBrightnessController create(Context context, long physicalDisplayId) {
++        String name = context.getResources().getString(
++                com.android.internal.R.string.config_deviceSpecificDozeBrightnessController);
++        if (name == null || name.isEmpty()) return null;
++        try {
++            return Class.forName(name, true, DeviceDozeBrightnessController.class.getClassLoader())
++                    .asSubclass(DeviceDozeBrightnessController.class)
++                    .getConstructor(Context.class, long.class)
++                    .newInstance(context, physicalDisplayId);
++        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
++            Slog.e("DeviceDozeBrightness", "Cannot load configured controller " + name, e);
++            return null;
++        }
++    }
++}
+diff --git a/services/core/java/com/android/server/display/DisplayDeviceConfig.java b/services/core/java/com/android/server/display/DisplayDeviceConfig.java
+index f25b593c26d7..520af82e3bc0 100644
+--- a/services/core/java/com/android/server/display/DisplayDeviceConfig.java
++++ b/services/core/java/com/android/server/display/DisplayDeviceConfig.java
+@@ -1276,7 +1276,8 @@ public class DisplayDeviceConfig {
+      * @return true if there is sdrHdrRatioMap, false otherwise.
+      */
+     public boolean hasSdrToHdrRatioSpline() {
+-        return mHbmData != null && mHbmData.sdrToHdrRatioSpline != null;
++        return (mHdrBrightnessData != null && mHdrBrightnessData.sdrToHdrRatioSpline != null)
++                || (mHbmData != null && mHbmData.sdrToHdrRatioSpline != null);
+     }
+ 
+     /**
+diff --git a/services/core/java/com/android/server/display/DisplayManagerService.java b/services/core/java/com/android/server/display/DisplayManagerService.java
+index e2bb1996aba4..713e257a2462 100644
+--- a/services/core/java/com/android/server/display/DisplayManagerService.java
++++ b/services/core/java/com/android/server/display/DisplayManagerService.java
+@@ -183,6 +183,7 @@ import android.window.ScreenCapture;
+ import android.window.ScreenCapture.ScreenCaptureParams;
+ import android.window.ScreenCaptureInternal;
+ 
++import com.android.internal.R;
+ import com.android.internal.annotations.GuardedBy;
+ import com.android.internal.annotations.SystemServerLock;
+ import com.android.internal.annotations.VisibleForTesting;
+@@ -4501,6 +4502,7 @@ public final class DisplayManagerService extends SystemService {
+         }
+ 
+         final int userSerial = getUserManager().getUserSerialNumber(mCurrentUserId);
++        migrateBrightnessBacklightRangeLocked(display);
+         final BrightnessSetting brightnessSetting = new BrightnessSetting(userSerial,
+                 mPersistentDataStore, display, mSyncRoot);
+         final DisplayPowerController displayPowerController;
+@@ -4521,6 +4523,26 @@ public final class DisplayManagerService extends SystemService {
+         return displayPowerController;
+     }
+ 
++    private void migrateBrightnessBacklightRangeLocked(LogicalDisplay display) {
++        if (display.getDisplayIdLocked() != Display.DEFAULT_DISPLAY
++                || display.getDisplayInfoLocked().type != Display.TYPE_INTERNAL) return;
++        float legacyMin = mContext.getResources().getFloat(
++                R.dimen.config_screenBrightnessLegacyBacklightMinimumFloat);
++        float legacyMax = mContext.getResources().getFloat(
++                R.dimen.config_screenBrightnessLegacyBacklightMaximumFloat);
++        if (!BrightnessBacklightRange.isValid(legacyMin, legacyMax)) return;
++        DisplayDevice device = display.getPrimaryDisplayDeviceLocked();
++        if (device == null) return;
++        DisplayDeviceConfig config = device.getDisplayDeviceConfig();
++        if (config == null || config.isEvenDimmerAvailable()) return;
++        if (mPersistentDataStore.migrateBrightnessBacklightRange(device,
++                config.getBacklightFromBrightness(PowerManager.BRIGHTNESS_MIN),
++                config.getBacklightFromBrightness(PowerManager.BRIGHTNESS_MAX),
++                legacyMin, legacyMax)) {
++            mPersistentDataStore.saveIfNeeded();
++        }
++    }
++
+     private void handleBrightnessChange(LogicalDisplay display) {
+         synchronized (mSyncRoot) {
+             sendDisplayEventsIfEnabledLocked(display,
+diff --git a/services/core/java/com/android/server/display/DisplayPowerController.java b/services/core/java/com/android/server/display/DisplayPowerController.java
+index f839a319dbc7..622591d4fce2 100644
+--- a/services/core/java/com/android/server/display/DisplayPowerController.java
++++ b/services/core/java/com/android/server/display/DisplayPowerController.java
+@@ -1450,6 +1450,12 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+         // Note throttling effectively changes the allowed brightness range, so, similarly to HBM,
+         // we broadcast this change through setting.
+         final float unthrottledBrightnessState = rawBrightnessState;
++        mBrightnessClamperController.setAutomaticBrightnessAmbientLux(
++                mAutomaticBrightnessController != null
++                        && mAutomaticBrightnessController.hasValidAmbientLux()
++                        ? mAutomaticBrightnessController.getAmbientLux() : Float.NaN);
++        mBrightnessClamperController.setAutomaticBrightness(
++                mAutomaticBrightnessStrategy.isAutoBrightnessEnabled());
+         DisplayBrightnessState clampedState = mBrightnessClamperController.clamp(
+                 displayBrightnessState, mPowerRequest,
+                 brightnessState, slowChange, /* displayState= */ state);
+@@ -1552,7 +1558,8 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+                     == 0) {
+                 // We want to scale HDR brightness level with the SDR level, we also need to restore
+                 // SDR brightness immediately when entering dim or low power mode.
+-                animateValue = mBrightnessRangeController.getHdrBrightnessValue();
++                animateValue = Math.min(mBrightnessRangeController.getHdrBrightnessValue(),
++                        clampedState.getMaxBrightness());
+                 hdrBrightness = animateValue;
+                 mBrightnessReasonTemp.addModifier(BrightnessReason.MODIFIER_HDR);
+             }
+diff --git a/services/core/java/com/android/server/display/DisplayPowerState.java b/services/core/java/com/android/server/display/DisplayPowerState.java
+index 12afee2066c3..8e75eba187ca 100644
+--- a/services/core/java/com/android/server/display/DisplayPowerState.java
++++ b/services/core/java/com/android/server/display/DisplayPowerState.java
+@@ -29,6 +29,7 @@ import android.view.Display;
+ import com.android.internal.annotations.VisibleForTesting;
+ import com.android.internal.os.BackgroundThread;
+ import com.android.server.display.feature.flags.Flags;
++import com.android.server.biometrics.sensors.fingerprint.UdfpsLifecycle;
+ import com.android.server.display.utils.DebugUtils;
+ 
+ import java.io.PrintWriter;
+@@ -115,6 +116,7 @@ final class DisplayPowerState {
+         mColorFadePrepared = false;
+         mColorFadeLevel = 1.0f;
+         mColorFadeReady = true;
++        UdfpsLifecycle.dispatchDisplayChanged(mDisplayId, mScreenState, mColorFadePrepared);
+     }
+ 
+     public static final FloatProperty<DisplayPowerState> COLOR_FADE_LEVEL =
+@@ -168,6 +170,7 @@ final class DisplayPowerState {
+                         + "; reason=" + Display.stateReasonToString(reason));
+             }
+             mScreenState = state;
++            UdfpsLifecycle.dispatchDisplayChanged(mDisplayId, mScreenState, mColorFadePrepared);
+             mScreenReady = false;
+             scheduleScreenUpdate();
+         }
+@@ -246,10 +249,12 @@ final class DisplayPowerState {
+         if (mColorFade == null || !mColorFade.prepare(context, mode)) {
+             mColorFadePrepared = false;
+             mColorFadeReady = true;
++            UdfpsLifecycle.dispatchDisplayChanged(mDisplayId, mScreenState, mColorFadePrepared);
+             return false;
+         }
+ 
+         mColorFadePrepared = true;
++        UdfpsLifecycle.dispatchDisplayChanged(mDisplayId, mScreenState, mColorFadePrepared);
+         mColorFadeReady = false;
+         scheduleColorFadeDraw();
+         return true;
+@@ -263,6 +268,7 @@ final class DisplayPowerState {
+         if (mColorFade != null) mColorFade.dismiss();
+         mColorFadePrepared = false;
+         mColorFadeReady = true;
++        UdfpsLifecycle.dispatchDisplayChanged(mDisplayId, mScreenState, mColorFadePrepared);
+     }
+ 
+    /**
+diff --git a/services/core/java/com/android/server/display/HighBrightnessModeController.java b/services/core/java/com/android/server/display/HighBrightnessModeController.java
+index c742640be09e..729e051ea636 100644
+--- a/services/core/java/com/android/server/display/HighBrightnessModeController.java
++++ b/services/core/java/com/android/server/display/HighBrightnessModeController.java
+@@ -500,7 +500,12 @@ class HighBrightnessModeController {
+         // brightness change doesn't happen before then.
+         long nextTimeout = -1;
+         final ArrayDeque<HbmEvent> hbmEvents = mHighBrightnessModeMetadata.getHbmEventQueue();
+-        if (mBrightness > mHbmData.transitionPoint) {
++        // Some device configs use all-zero timing: the existing allowance calculation permits
++        // this (0 >= 0). There is no quota to expire, so don't reschedule every millisecond
++        // while brightness is above the transition point. Other HBM eligibility gates still apply.
++        final boolean noTimeLimit = mHbmData.timeWindowMillis == 0
++                && mHbmData.timeMaxMillis == 0 && mHbmData.timeMinMillis == 0;
++        if (!noTimeLimit && mBrightness > mHbmData.transitionPoint) {
+             // if we're in high-lux now, timeout when we run out of allowed time.
+             nextTimeout = currentTime + remainingTime;
+         } else if (!mIsTimeAvailable && hbmEvents.size() > 0) {
+@@ -540,8 +545,8 @@ class HighBrightnessModeController {
+                     + ", events: " + hbmEvents);
+         }
+ 
++        mHandler.removeCallbacks(mRecalcRunnable);
+         if (nextTimeout != -1) {
+-            mHandler.removeCallbacks(mRecalcRunnable);
+             mHandler.postAtTime(mRecalcRunnable, nextTimeout + 1);
+         }
+         // Update the state of the world
+diff --git a/services/core/java/com/android/server/display/LegacyPersistentDataStore.java b/services/core/java/com/android/server/display/LegacyPersistentDataStore.java
+index 0c0ba4c66bc2..c4d186865289 100644
+--- a/services/core/java/com/android/server/display/LegacyPersistentDataStore.java
++++ b/services/core/java/com/android/server/display/LegacyPersistentDataStore.java
+@@ -72,6 +72,7 @@ import java.util.Objects;
+  *      &lt;display unique-id="XXXXXXX">
+  *          &lt;color-mode>0&lt;/color-mode>
+  *          &lt;brightness-value>0&lt;/brightness-value>
++ *          &lt;brightness-backlight-range min="0.0" max="1.0" />
+  *          &lt;brightness-configurations>
+  *              &lt;brightness-configuration user-serial="0" package-name="com.example"
+  *              timestamp="1234">
+@@ -122,6 +123,9 @@ public final class LegacyPersistentDataStore {
+     private static final String TAG_DISPLAY = "display";
+     private static final String TAG_COLOR_MODE = "color-mode";
+     private static final String TAG_BRIGHTNESS_VALUE = "brightness-value";
++    private static final String TAG_BRIGHTNESS_BACKLIGHT_RANGE = "brightness-backlight-range";
++    private static final String ATTR_MIN = "min";
++    private static final String ATTR_MAX = "max";
+     private static final String ATTR_UNIQUE_ID = "unique-id";
+ 
+     private static final String TAG_STABLE_DEVICE_VALUES = "stable-device-values";
+@@ -385,6 +389,22 @@ public final class LegacyPersistentDataStore {
+         return mBrightnessNitsForDefaultDisplay;
+     }
+ 
++    /**
++     * Opt-in range migration before creating the display's BrightnessSetting. All user values
++     * and their shared range marker are persisted in the same atomic display-state document.
++     * The legacy range is used only for records written before range metadata existed.
++     */
++    public boolean migrateBrightnessBacklightRange(DisplayDevice device, float min, float max,
++            float legacyMin, float legacyMax) {
++        if (device == null || !device.hasStableUniqueId() || device.getUniqueId() == null
++                || !BrightnessBacklightRange.isValid(min, max)
++                || !BrightnessBacklightRange.isValid(legacyMin, legacyMax)) return false;
++        DisplayState state = getDisplayState(device.getUniqueId(), true);
++        if (!state.migrateBrightnessBacklightRange(min, max, legacyMin, legacyMax)) return false;
++        setDirty();
++        return true;
++    }
++
+     /**
+      * Sets the brightness in nits for the default display.
+      * @param nits The brightness in nits to set.
+@@ -888,7 +908,10 @@ public final class LegacyPersistentDataStore {
+     private static final class DisplayState {
+         private int mColorMode;
+ 
+-        private final SparseArray<Float> mPerUserBrightness = new SparseArray<>();
++        private SparseArray<Float> mPerUserBrightness = new SparseArray<>();
++        private boolean mHasBrightnessBacklightRange;
++        private float mBrightnessBacklightMin = Float.NaN;
++        private float mBrightnessBacklightMax = Float.NaN;
+         private int mWidth;
+         private int mHeight;
+         private float mRefreshRate;
+@@ -933,6 +956,28 @@ public final class LegacyPersistentDataStore {
+             return brightness;
+         }
+ 
++        boolean migrateBrightnessBacklightRange(float min, float max,
++                float legacyMin, float legacyMax) {
++            if (mHasBrightnessBacklightRange && mBrightnessBacklightMin == min
++                    && mBrightnessBacklightMax == max) return false;
++            float oldMin = mHasBrightnessBacklightRange ? mBrightnessBacklightMin : legacyMin;
++            float oldMax = mHasBrightnessBacklightRange ? mBrightnessBacklightMax : legacyMax;
++            // Includes the old default-user fallback. Do not call setBrightness here: that
++            // method deliberately removes the fallback when creating an individual user value.
++            for (int i = mPerUserBrightness.size() - 1; i >= 0; i--) {
++                float value = BrightnessBacklightRange.convert(mPerUserBrightness.valueAt(i),
++                        oldMin, oldMax, min, max);
++                if (Float.isFinite(value)) mPerUserBrightness.setValueAt(i, value);
++                else mPerUserBrightness.removeAt(i);
++            }
++            // Malformed *present* metadata never falls back to the legacy assumption. Only
++            // untrustworthy brightness entries are discarded; other display settings survive.
++            mHasBrightnessBacklightRange = true;
++            mBrightnessBacklightMin = min;
++            mBrightnessBacklightMax = max;
++            return true;
++        }
++
+         public boolean setBrightnessConfiguration(BrightnessConfiguration configuration,
+                 int userSerial, String packageName) {
+             mDisplayBrightnessConfigurations.setBrightnessConfigurationForUser(
+@@ -1012,6 +1057,19 @@ public final class LegacyPersistentDataStore {
+                     case TAG_BRIGHTNESS_VALUE:
+                         loadBrightnessFromXml(parser);
+                         break;
++                    case TAG_BRIGHTNESS_BACKLIGHT_RANGE:
++                        mHasBrightnessBacklightRange = true;
++                        try {
++                            mBrightnessBacklightMin = Float.parseFloat(
++                                    parser.getAttributeValue(null, ATTR_MIN));
++                            mBrightnessBacklightMax = Float.parseFloat(
++                                    parser.getAttributeValue(null, ATTR_MAX));
++                        } catch (NumberFormatException | NullPointerException e) {
++                            mBrightnessBacklightMin = Float.NaN;
++                            mBrightnessBacklightMax = Float.NaN;
++                            Slog.w(TAG, "Invalid brightness backlight range", e);
++                        }
++                        break;
+                     case TAG_BRIGHTNESS_CONFIGURATIONS:
+                         mDisplayBrightnessConfigurations.loadFromXml(parser);
+                         break;
+@@ -1044,6 +1102,13 @@ public final class LegacyPersistentDataStore {
+             serializer.text(Integer.toString(mColorMode));
+             serializer.endTag(null, TAG_COLOR_MODE);
+ 
++            if (mHasBrightnessBacklightRange) {
++                serializer.startTag(null, TAG_BRIGHTNESS_BACKLIGHT_RANGE);
++                serializer.attribute(null, ATTR_MIN, Float.toString(mBrightnessBacklightMin));
++                serializer.attribute(null, ATTR_MAX, Float.toString(mBrightnessBacklightMax));
++                serializer.endTag(null, TAG_BRIGHTNESS_BACKLIGHT_RANGE);
++            }
++
+             for (int i = 0; i < mPerUserBrightness.size(); i++) {
+                 serializer.startTag(null, TAG_BRIGHTNESS_VALUE);
+                 serializer.attributeInt(null, ATTR_USER_SERIAL, mPerUserBrightness.keyAt(i));
+@@ -1078,6 +1143,8 @@ public final class LegacyPersistentDataStore {
+ 
+         public void dump(final PrintWriter pw, final String prefix) {
+             pw.println(prefix + "ColorMode=" + mColorMode);
++            pw.println(prefix + "BrightnessBacklightRange: present=" + mHasBrightnessBacklightRange
++                    + " min=" + mBrightnessBacklightMin + " max=" + mBrightnessBacklightMax);
+             pw.println(prefix + "BrightnessValues: ");
+             for (int i = 0; i < mPerUserBrightness.size(); i++) {
+                 pw.println("User: " + mPerUserBrightness.keyAt(i)
+diff --git a/services/core/java/com/android/server/display/LocalDisplayAdapter.java b/services/core/java/com/android/server/display/LocalDisplayAdapter.java
+index ae8e01484074..0690b337989c 100644
+--- a/services/core/java/com/android/server/display/LocalDisplayAdapter.java
++++ b/services/core/java/com/android/server/display/LocalDisplayAdapter.java
+@@ -236,6 +236,7 @@ final class LocalDisplayAdapter extends DisplayAdapter {
+         private final boolean mIsFirstDisplay;
+         private final BacklightAdapter mBacklightAdapter;
+         private int mPort;
++        private final DeviceDozeBrightnessController mDozeBrightnessController;
+         private final SidekickInternal mSidekickInternal;
+ 
+         private DisplayDeviceInfo mInfo;
+@@ -290,6 +291,8 @@ final class LocalDisplayAdapter extends DisplayAdapter {
+             super(LocalDisplayAdapter.this, displayToken, UNIQUE_ID_PREFIX + physicalDisplayId,
+                     getContext());
+             mPhysicalDisplayId = physicalDisplayId;
++            mDozeBrightnessController =
++                    DeviceDozeBrightnessController.create(getContext(), physicalDisplayId);
+             mIsFirstDisplay = isFirstDisplay;
+             mPort = staticDisplayInfo.port;
+             updateDisplayPropertiesLocked(staticDisplayInfo, dynamicInfo, modeSpecs);
+@@ -960,8 +963,20 @@ final class LocalDisplayAdapter extends DisplayAdapter {
+                             }
+                         }
+ 
++                        // Dedicated panel doze commands require the native DOZE path to be
++                        // enabled first. Some panels cache an early request without applying it.
++                        if (mDozeBrightnessController != null
++                                && mDozeBrightnessController.handlesDozeBrightness(state)
++                                && currentState != Display.STATE_DOZE) {
++                            setDisplayState(Display.STATE_DOZE);
++                            currentState = Display.STATE_DOZE;
++                        }
++
+                         // Apply brightness changes given that we are in a non-suspended state.
+-                        if (brightnessChanged) {
++                        // A route transition also needs applying when the numerical brightness
++                        // is unchanged. Use this Runnable's captured target state, not mState,
++                        // which may already describe a newer queued request.
++                        if (brightnessChanged || (stateChanged && mDozeBrightnessController != null)) {
+                             setDisplayBrightness(brightnessState, sdrBrightnessState);
+                             mBrightnessState = brightnessState;
+                             mSdrBrightnessState = sdrBrightnessState;
+@@ -1051,7 +1066,16 @@ final class LocalDisplayAdapter extends DisplayAdapter {
+                                 applyColorMatrixBasedDimming(brightnessState);
+                             }
+ 
+-                            mBacklightAdapter.setBacklight(sdrBacklight, sdrNits, backlight, nits);
++                            if (mDozeBrightnessController != null
++                                    && mDozeBrightnessController.handlesDozeBrightness(state)) {
++                                mDozeBrightnessController.applyDozeBrightness(brightnessState,
++                                        getDisplayDeviceConfig().getDefaultDozeBrightness());
++                            } else {
++                                mBacklightAdapter.setBacklight(sdrBacklight, sdrNits, backlight, nits);
++                                if (mDozeBrightnessController != null) {
++                                    mDozeBrightnessController.onNormalBrightnessApplied();
++                                }
++                            }
+                             Trace.traceCounter(Trace.TRACE_TAG_POWER,
+                                     "ScreenBrightness",
+                                     BrightnessSynchronizer.brightnessFloatToInt(brightnessState));
+diff --git a/services/core/java/com/android/server/display/brightness/DeviceBrightnessPolicy.java b/services/core/java/com/android/server/display/brightness/DeviceBrightnessPolicy.java
+new file mode 100644
+index 000000000000..8a50ca48b6a6
+--- /dev/null
++++ b/services/core/java/com/android/server/display/brightness/DeviceBrightnessPolicy.java
+@@ -0,0 +1,99 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.server.display.brightness;
++
++import android.content.Context;
++import android.hardware.display.BrightnessInfo;
++import android.os.Handler;
++import android.util.Slog;
++
++import java.io.PrintWriter;
++
++/**
++ * Optional device-owned brightness bounds. No panel values belong in this interface.
++ *
++ * All calls and the change callback run on the display handler. Implementations must keep disk,
++ * sysfs and Binder IO off that handler, expire stale input, and release their workers in stop().
++ * The device system-server jar must expose a (Context, Handler, Runnable) constructor.
++ * @hide
++ */
++public abstract class DeviceBrightnessPolicy {
++    public abstract void setDisplayState(int state);
++    public abstract void setAutomaticBrightness(boolean enabled);
++    public abstract void setAmbientLux(float lux);
++
++    /**
++     * SurfaceFlinger's actual visible HDR-layer classification, including extended-range RGB.
++     * Unknown is distinct from an observed absence. This is not a picture/video classification
++     * and does not itself authorize any brightness boost.
++     */
++    public void setHdrContent(boolean known, boolean present) { }
++
++    /** Finite nonnegative nits cap; positive infinity means no additional cap. Never NaN. */
++    public abstract float getMaxBrightnessNits();
++
++    /**
++     * Optional tighter SDR white-point bound for the same common-cap snapshot. The common
++     * bound still applies to both SDR and HDR; this method may only further restrict SDR.
++     */
++    public float getMaxSdrBrightnessNits(float commonMaxNits) { return commonMaxNits; }
++
++    /**
++     * One coherent set of bounds and its limiting cause. The default retains the original
++     * thermal-policy contract. Implementations mixing thermal and content constraints should
++     * override this method rather than report every operating limit as overheating.
++     */
++    public BrightnessCap getBrightnessCap() {
++        float common = getMaxBrightnessNits();
++        return new BrightnessCap(common, getMaxSdrBrightnessNits(common),
++                BrightnessInfo.BRIGHTNESS_MAX_REASON_THERMAL);
++    }
++
++    public static final class BrightnessCap {
++        public final float maxNits;
++        public final float maxSdrNits;
++        @BrightnessInfo.BrightnessMaxReason public final int reason;
++
++        public BrightnessCap(float maxNits, float maxSdrNits,
++                @BrightnessInfo.BrightnessMaxReason int reason) {
++            this.maxNits = maxNits;
++            this.maxSdrNits = maxSdrNits;
++            this.reason = reason;
++        }
++    }
++    public abstract void dump(PrintWriter writer);
++    public abstract void stop();
++
++    /** An empty resource leaves upstream behavior unchanged on other devices. */
++    public static DeviceBrightnessPolicy create(Context context, Handler handler,
++            Runnable onChanged) {
++        String name = context.getResources().getString(
++                com.android.internal.R.string.config_deviceSpecificBrightnessPolicy);
++        if (name.isEmpty()) return null;
++        try {
++            return Class.forName(name, true, DeviceBrightnessPolicy.class.getClassLoader())
++                    .asSubclass(DeviceBrightnessPolicy.class)
++                    .getConstructor(Context.class, Handler.class, Runnable.class)
++                    .newInstance(context, handler, onChanged);
++        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
++            // A device packaging error must not boot-loop system_server or permit extra boost.
++            Slog.e("DeviceBrightnessPolicy", "Cannot load configured brightness policy " + name, e);
++            return new DeviceBrightnessPolicy() {
++                public void setDisplayState(int state) { }
++                public void setAutomaticBrightness(boolean enabled) { }
++                public void setAmbientLux(float lux) { }
++                public float getMaxBrightnessNits() { return 0; }
++                public BrightnessCap getBrightnessCap() {
++                    return new BrightnessCap(0, 0,
++                            BrightnessInfo.BRIGHTNESS_MAX_REASON_DEVICE_POLICY);
++                }
++                public void dump(PrintWriter writer) {
++                    writer.println("Device brightness policy unavailable: " + name);
++                }
++                public void stop() { }
++            };
++        }
++    }
++}
+diff --git a/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java b/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java
+index 48400a0a4a73..8d749b32ae14 100644
+--- a/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java
++++ b/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java
+@@ -68,6 +68,7 @@ public class BrightnessClamperController {
+     private final Handler mHandler;
+     private final LightSensorController mLightSensorController;
+     private int mDisplayState = Display.STATE_OFF;
++    private float mAutomaticBrightnessAmbientLux = Float.NaN;
+ 
+     private final ClamperChangeListener mClamperChangeListenerExternal;
+     private final Executor mExecutor;
+@@ -177,6 +178,12 @@ public class BrightnessClamperController {
+         builder.setIsSlowChange(slowChange);
+         builder.setBrightness(brightnessValue);
+ 
++        mModifiers.forEach(modifier -> {
++            modifier.onDisplayStateChanged(displayState);
++            if (modifier instanceof DeviceBrightnessModifier deviceModifier) {
++                deviceModifier.setAutomaticBrightnessAmbientLux(mAutomaticBrightnessAmbientLux);
++            }
++        });
+         adjustLightSensorSubscription();
+ 
+         for (int i = 0; i < mModifiers.size(); i++) {
+@@ -186,6 +193,20 @@ public class BrightnessClamperController {
+         return builder.build();
+     }
+ 
++    /** Device thermal tables use the automatic-brightness controller's existing lux estimate. */
++    public void setAutomaticBrightnessAmbientLux(float lux) {
++        mAutomaticBrightnessAmbientLux = lux;
++    }
++
++    /** Passes the DisplayPowerController's authoritative user setting to device policies. */
++    public void setAutomaticBrightness(boolean enabled) {
++        mModifiers.forEach(modifier -> {
++            if (modifier instanceof DeviceBrightnessModifier deviceModifier) {
++                deviceModifier.setAutomaticBrightness(enabled);
++            }
++        });
++    }
++
+     /**
+      * Called when the user switches.
+      */
+@@ -341,6 +362,9 @@ public class BrightnessClamperController {
+                 DisplayDeviceData data, float currentBrightness) {
+             List<BrightnessStateModifier> modifiers = new ArrayList<>();
+             modifiers.add(new BrightnessThermalModifier(handler, listener, data));
++            DeviceBrightnessModifier deviceModifier =
++                    new DeviceBrightnessModifier(context, handler, listener, data);
++            modifiers.add(deviceModifier);
+             if(!enableBrightnessClampingForBedtime()){
+                 modifiers.add(
+                         new BrightnessWearBedtimeModeModifier(handler, context, listener, data));
+@@ -363,8 +387,11 @@ public class BrightnessClamperController {
+                 modifiers.add(new BrightnessLowLuxModifier(handler, listener, context,
+                         data.mDisplayDeviceConfig));
+             }
+-            modifiers.add(new HdrBrightnessModifier(
+-                    handler, context, flags, pluginManager, listener, data));
++            HdrBrightnessModifier hdrModifier = new HdrBrightnessModifier(
++                    handler, context, flags, pluginManager, listener, data);
++            // Share the upstream HDR subscription; do not add another SF or ALS listener.
++            hdrModifier.setHdrLayerListener(deviceModifier::setHdrContent);
++            modifiers.add(hdrModifier);
+             modifiers.add(new BrightnessPluginModifier(
+                     handler, context, flags, pluginManager, listener, data));
+             if (flags.isMinmodeCapBrightnessEnabled()) {
+diff --git a/services/core/java/com/android/server/display/brightness/clamper/BrightnessStateModifier.java b/services/core/java/com/android/server/display/brightness/clamper/BrightnessStateModifier.java
+index f2b8e17a7b35..27e838374717 100644
+--- a/services/core/java/com/android/server/display/brightness/clamper/BrightnessStateModifier.java
++++ b/services/core/java/com/android/server/display/brightness/clamper/BrightnessStateModifier.java
+@@ -23,6 +23,9 @@ import com.android.server.display.DisplayBrightnessState;
+ import java.io.PrintWriter;
+ 
+ public interface BrightnessStateModifier {
++    /** Called on the display handler before light-sensor subscription and brightness calculation. */
++    default void onDisplayStateChanged(int state) { }
++
+     /**
+      * Applies the changes to brightness state, by modifying properties of the brightness
+      * state builder.
+diff --git a/services/core/java/com/android/server/display/brightness/clamper/DeviceBrightnessModifier.java b/services/core/java/com/android/server/display/brightness/clamper/DeviceBrightnessModifier.java
+new file mode 100644
+index 000000000000..815d9351d09f
+--- /dev/null
++++ b/services/core/java/com/android/server/display/brightness/clamper/DeviceBrightnessModifier.java
+@@ -0,0 +1,156 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++package com.android.server.display.brightness.clamper;
++
++import android.content.Context;
++import android.hardware.display.BrightnessInfo;
++import android.hardware.display.DisplayManagerInternal;
++import android.os.Handler;
++import android.os.PowerManager;
++import android.view.Display;
++
++import com.android.server.display.DisplayBrightnessState;
++import com.android.server.display.DisplayDeviceConfig;
++import com.android.server.display.brightness.BrightnessReason;
++import com.android.server.display.brightness.DeviceBrightnessPolicy;
++
++import java.io.PrintWriter;
++
++/** Common device bound for SDR/HDR, plus an optional tighter SDR white-point bound. */
++final class DeviceBrightnessModifier implements BrightnessStateModifier,
++        BrightnessClamperController.DisplayDeviceDataListener,
++        BrightnessClamperController.StatefulModifier {
++    private final BrightnessClamperController.ClamperChangeListener mListener;
++    private final DeviceBrightnessPolicy mPolicy;
++    private DisplayDeviceConfig mConfig;
++    private float mCap = PowerManager.BRIGHTNESS_MAX;
++    private float mSdrCap = PowerManager.BRIGHTNESS_MAX;
++    private int mCapReason = BrightnessInfo.BRIGHTNESS_MAX_REASON_NONE;
++    private boolean mStopped;
++
++    DeviceBrightnessModifier(Context context, Handler handler,
++            BrightnessClamperController.ClamperChangeListener listener,
++            BrightnessClamperController.DisplayDeviceData data) {
++        mListener = listener;
++        mConfig = data.mDisplayDeviceConfig;
++        mPolicy = data.mDisplayId == Display.DEFAULT_DISPLAY
++                ? DeviceBrightnessPolicy.create(context, handler,
++                        () -> handler.post(this::updateCap)) : null;
++        updateCap();
++        if (mPolicy != null) handler.post(() -> {
++            if (!mStopped) mListener.onChanged();
++        });
++    }
++
++    private void updateCap() {
++        if (mStopped) return;
++        float cap = PowerManager.BRIGHTNESS_MAX;
++        float sdrCap = PowerManager.BRIGHTNESS_MAX;
++        int reason = BrightnessInfo.BRIGHTNESS_MAX_REASON_NONE;
++        if (mPolicy != null) {
++            DeviceBrightnessPolicy.BrightnessCap bounds = mPolicy.getBrightnessCap();
++            cap = brightnessCap(bounds.maxNits);
++            sdrCap = Math.min(cap, brightnessCap(bounds.maxSdrNits));
++            reason = Float.isNaN(bounds.maxNits) || bounds.maxNits < 0
++                    ? BrightnessInfo.BRIGHTNESS_MAX_REASON_DEVICE_POLICY : bounds.reason;
++        }
++        if (Float.compare(cap, mCap) != 0 || Float.compare(sdrCap, mSdrCap) != 0
++                || reason != mCapReason) {
++            mCap = cap;
++            mSdrCap = sdrCap;
++            mCapReason = reason;
++            mListener.onChanged();
++        }
++    }
++
++    private float brightnessCap(float nits) {
++        if (nits == Float.POSITIVE_INFINITY) return PowerManager.BRIGHTNESS_MAX;
++        float[] map = mConfig.getNits();
++        if (Float.isFinite(nits) && nits >= 0 && map != null && map.length > 0) {
++            float boundedNits = Math.max(map[0], Math.min(nits, map[map.length - 1]));
++            float value = mConfig.getBrightnessFromBacklight(
++                    mConfig.getBacklightFromNits(boundedNits));
++            if (Float.isFinite(value)) {
++                return Math.max(PowerManager.BRIGHTNESS_MIN,
++                        Math.min(PowerManager.BRIGHTNESS_MAX, value));
++            }
++        }
++        return PowerManager.BRIGHTNESS_MIN;
++    }
++
++    @Override
++    public void onDisplayStateChanged(int state) {
++        if (mPolicy != null) mPolicy.setDisplayState(state);
++    }
++
++    @Override
++    public void apply(DisplayManagerInternal.DisplayPowerRequest request,
++            DisplayBrightnessState.Builder builder) {
++        if (mPolicy == null) return;
++        updateCap(); // Also checks elapsed realtime after suspend, before applying any boost.
++        if (builder.getMaxBrightness() > mCap) {
++            builder.setMaxBrightness(mCap);
++            builder.setBrightnessMaxReason(mCapReason);
++            if (mCapReason == BrightnessInfo.BRIGHTNESS_MAX_REASON_THERMAL) {
++                builder.getBrightnessReason().addModifier(BrightnessReason.MODIFIER_THROTTLED);
++            }
++        }
++        float sdrCap = Math.min(mSdrCap, builder.getMaxBrightness());
++        if (builder.getBrightness() > sdrCap) {
++            builder.setBrightness(sdrCap);
++            builder.setIsSlowChange(false);
++        }
++    }
++
++    @Override
++    public void applyStateChange(BrightnessClamperController.ModifiersAggregatedState state) {
++        updateCap();
++        if (state.mMaxBrightness > mCap) {
++            state.mMaxBrightness = mCap;
++            state.mMaxBrightnessReason = mCapReason;
++        }
++    }
++
++    @Override
++    public void onDisplayChanged(BrightnessClamperController.DisplayDeviceData data) {
++        mConfig = data.mDisplayDeviceConfig;
++        updateCap();
++    }
++
++    // Use DPC's already filtered automatic-brightness lux, without another ALS subscription/filter.
++    @Override public boolean shouldListenToLightSensor() { return false; }
++    @Override public void setAmbientLux(float lux) {
++        // This is the separate HDR/clamper light sensor, not the stock thermal table's input.
++    }
++    void setAutomaticBrightnessAmbientLux(float lux) {
++        if (mPolicy != null) {
++            mPolicy.setAmbientLux(lux);
++            updateCap();
++        }
++    }
++
++    void setAutomaticBrightness(boolean enabled) {
++        if (mPolicy != null) {
++            mPolicy.setAutomaticBrightness(enabled);
++            updateCap();
++        }
++    }
++
++    void setHdrContent(boolean known, boolean present) {
++        if (mPolicy != null && !mStopped) {
++            mPolicy.setHdrContent(known, present);
++            updateCap();
++        }
++    }
++    @Override public void dump(PrintWriter writer) {
++        writer.println("DeviceBrightnessModifier: cap=" + mCap + " sdrCap=" + mSdrCap
++                + " reason=" + BrightnessInfo.briMaxReasonToString(mCapReason));
++        if (mPolicy != null) mPolicy.dump(writer);
++    }
++    @Override public void stop() {
++        mStopped = true;
++        if (mPolicy != null) mPolicy.stop();
++    }
++}
+diff --git a/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java b/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java
+index 180abc67ad8e..c2c96d28f628 100644
+--- a/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java
++++ b/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java
+@@ -56,18 +56,27 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+     static final float DEFAULT_MAX_HDR_SDR_RATIO = 1.0f;
+     private static final float DEFAULT_HDR_LAYER_SIZE = -1.0f;
+ 
+-    private final SurfaceControlHdrLayerInfoListener mHdrListener =
+-            new SurfaceControlHdrLayerInfoListener() {
+-                @Override
+-                public void onHdrInfoChanged(IBinder displayToken, int numberOfHdrLayers, int maxW,
+-                        int maxH, int flags, float maxDesiredHdrSdrRatio) {
+-                    boolean hdrLayerPresent = numberOfHdrLayers > 0;
+-                    mHandler.post(() -> HdrBrightnessModifier.this.onHdrInfoChanged(
+-                            hdrLayerPresent ? (float) (maxW * maxH) : DEFAULT_HDR_LAYER_SIZE,
+-                            hdrLayerPresent ? Math.max(maxDesiredHdrSdrRatio,
+-                                    DEFAULT_MAX_HDR_SDR_RATIO) : DEFAULT_MAX_HDR_SDR_RATIO));
+-                }
+-            };
++    @Nullable private SurfaceControlHdrLayerInfoListener mHdrListener;
++    @Nullable private HdrLayerListener mHdrLayerListener;
++    private boolean mHdrInfoKnown;
++    private boolean mHasHdrLayers;
++
++    interface HdrLayerListener {
++        void onChanged(boolean known, boolean present);
++    }
++
++    // Display handler only. A missing first report must not masquerade as observed SDR.
++    void setHdrLayerListener(HdrLayerListener listener) {
++        mHdrLayerListener = listener;
++        listener.onChanged(mHdrInfoKnown, mHasHdrLayers);
++    }
++
++    private void reportHdrLayers(boolean known, boolean present) {
++        if (known == mHdrInfoKnown && present == mHasHdrLayers) return;
++        mHdrInfoKnown = known;
++        mHasHdrLayers = present;
++        if (mHdrLayerListener != null) mHdrLayerListener.onChanged(known, present);
++    }
+     private final PluginManager.PluginChangeListener<HdrBoostOverride> mHdrOverrideListener =
+             new PluginManager.PluginChangeListener<>() {
+                 @Override
+@@ -152,7 +161,8 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+         if (mMode == Mode.OVERRIDE_HDR && mHdrBoostOverride != null) {
+             float hdrBrightness = mDisplayDeviceConfig.getHdrBrightnessFromSdr(
+                     stateBuilder.getBrightness(), mHdrBoostOverride.sdrHdrRatio());
+-            hdrBrightness = Math.min(hdrBrightness, mHdrBoostOverride.maxHdrBrightness());
++            hdrBrightness = Math.min(hdrBrightness,
++                    Math.min(mHdrBoostOverride.maxHdrBrightness(), stateBuilder.getMaxBrightness()));
+ 
+             stateBuilder.setHdrBrightness(hdrBrightness);
+             stateBuilder.setCustomAnimationRate(mTransitionRate);
+@@ -164,7 +174,8 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+                     stateBuilder.getBrightness(), mMaxDesiredHdrRatio, getRatioScaleFactor(),
+                     mHdrBrightnessData.sdrToHdrRatioSpline);
+             float maxBrightness = getMaxBrightness(mMode, mMaxBrightness, mHdrBrightnessData);
+-            hdrBrightness = Math.min(hdrBrightness, maxBrightness);
++            hdrBrightness = Math.min(hdrBrightness,
++                    Math.min(maxBrightness, stateBuilder.getMaxBrightness()));
+ 
+             stateBuilder.setHdrBrightness(hdrBrightness);
+             stateBuilder.setCustomAnimationRate(mTransitionRate);
+@@ -181,6 +192,7 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+         pw.println("  mScreenSize=" + mScreenSize);
+         pw.println("  mMaxDesiredHdrRatio=" + mMaxDesiredHdrRatio);
+         pw.println("  mHdrLayerSize=" + mHdrLayerSize);
++        pw.println("  mHdrInfoKnown=" + mHdrInfoKnown + " mHasHdrLayers=" + mHasHdrLayers);
+         pw.println("  mAmbientLux=" + mAmbientLux);
+         pw.println("  mLowPowerMode=" + mLowPowerMode);
+         pw.println("  mMode=" + mMode);
+@@ -203,6 +215,7 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+     @Override
+     public void stop() {
+         unregisterHdrListener();
++        mHdrLayerListener = null;
+         unregisterHdrBoostOverrideListener();
+         mLowPowerModeSettingObserver.unregister();
+         mHdrSettingsObserver.unregister();
+@@ -280,6 +293,10 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+                     mMode, mMaxBrightness, mHdrBrightnessData);
+             aggregatedState.mHdrRatioScaleFactor = getRatioScaleFactor();
+         }
++        if (mMode == Mode.OVERRIDE_HDR || isNbmOrHbmHdr()) {
++            aggregatedState.mMaxHdrBrightness = Math.min(
++                    aggregatedState.mMaxHdrBrightness, aggregatedState.mMaxBrightness);
++        }
+     }
+ 
+     // Called in DisplayControllerHandler
+@@ -419,17 +436,38 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+         }
+         unregisterHdrListener();
+         if (displayToken != null) {
+-            mInjector.registerHdrListener(mHdrListener, displayToken);
+             mRegisteredDisplayToken = displayToken;
++            // A separate object per registration rejects callbacks already queued for an old
++            // subscription, including unregister/re-register with the same display token.
++            mHdrListener = new SurfaceControlHdrLayerInfoListener() {
++                @Override
++                public void onHdrInfoChanged(IBinder token, int numberOfHdrLayers, int maxW,
++                        int maxH, int flags, float maxDesiredHdrSdrRatio) {
++                    mHandler.post(() -> {
++                        if (mHdrListener != this || token != mRegisteredDisplayToken) return;
++                        boolean present = numberOfHdrLayers > 0;
++                        reportHdrLayers(numberOfHdrLayers >= 0, present);
++                        HdrBrightnessModifier.this.onHdrInfoChanged(
++                                present ? (float) maxW * maxH : DEFAULT_HDR_LAYER_SIZE,
++                                present ? Math.max(maxDesiredHdrSdrRatio,
++                                        DEFAULT_MAX_HDR_SDR_RATIO) : DEFAULT_MAX_HDR_SDR_RATIO);
++                    });
++                }
++            };
++            mInjector.registerHdrListener(mHdrListener, displayToken);
+         }
+     }
+ 
+     // Called in DisplayControllerHandler
+     private void unregisterHdrListener() {
+         if (mRegisteredDisplayToken != null) {
+-            mInjector.unregisterHdrListener(mHdrListener, mRegisteredDisplayToken);
++            SurfaceControlHdrLayerInfoListener listener = mHdrListener;
++            IBinder token = mRegisteredDisplayToken;
++            mHdrListener = null;
+             mRegisteredDisplayToken = null;
+             mHdrLayerSize = DEFAULT_HDR_LAYER_SIZE;
++            reportHdrLayers(false, false);
++            mInjector.unregisterHdrListener(listener, token);
+         }
+     }
+ 
+diff --git a/services/core/java/com/android/server/display/persistence/DisplayState.java b/services/core/java/com/android/server/display/persistence/DisplayState.java
+index 2739245bedc6..e1e69e25acb5 100644
+--- a/services/core/java/com/android/server/display/persistence/DisplayState.java
++++ b/services/core/java/com/android/server/display/persistence/DisplayState.java
+@@ -63,6 +63,8 @@ public class DisplayState extends GenericStore {
+ 
+     public static final Key<Integer> COLOR_MODE_KEY = new IntegerKey("color-mode");
+     public static final Key<Float> BRIGHTNESS_KEY = new FloatKey("brightness");
++    public static final Key<Float> BACKLIGHT_MIN_KEY = new FloatKey("backlight-min");
++    public static final Key<Float> BACKLIGHT_MAX_KEY = new FloatKey("backlight-max");
+     public static final Key<BrightnessConfiguration> BRIGHTNESS_CONFIGURATION_KEY =
+             new ComplexKey<>(BrightnessConfiguration.XML_TAG,
+                     BrightnessConfiguration.XML_PROCESSOR) {};
+@@ -73,6 +75,7 @@ public class DisplayState extends GenericStore {
+     public static final Key<Integer> HDR_PREFERENCE_KEY = new IntegerKey("hdr-preference");
+ 
+     private static final Key<?>[] KEYS = new Key<?>[]{
++            BACKLIGHT_MIN_KEY, BACKLIGHT_MAX_KEY,
+             COLOR_MODE_KEY,
+             BRIGHTNESS_KEY,
+             BRIGHTNESS_CONFIGURATION_KEY,
+diff --git a/services/core/java/com/android/server/display/persistence/PersistentDataStore.java b/services/core/java/com/android/server/display/persistence/PersistentDataStore.java
+index 8ba64893bb01..024d3060255c 100644
+--- a/services/core/java/com/android/server/display/persistence/PersistentDataStore.java
++++ b/services/core/java/com/android/server/display/persistence/PersistentDataStore.java
+@@ -17,9 +17,13 @@
+ package com.android.server.display.persistence;
+ 
+ import static com.android.server.display.persistence.UserState.DISPLAY_STATES_KEY;
++import static com.android.server.display.persistence.DisplayState.BACKLIGHT_MIN_KEY;
++import static com.android.server.display.persistence.DisplayState.BACKLIGHT_MAX_KEY;
++import static com.android.server.display.persistence.DisplayState.BRIGHTNESS_KEY;
+ 
+ import android.hardware.display.WifiDisplay;
+ import android.os.Handler;
++import android.os.PowerManager;
+ import android.util.IndentingPrintWriter;
+ import android.util.Slog;
+ import android.util.Xml;
+@@ -32,6 +36,8 @@ import com.android.internal.util.XmlUtils;
+ import com.android.modules.utils.TypedXmlPullParser;
+ import com.android.modules.utils.TypedXmlSerializer;
+ import com.android.server.display.DisplayDevice;
++import com.android.server.display.DisplayDeviceConfig;
++import com.android.server.display.BrightnessBacklightRange;
+ 
+ import libcore.io.IoUtils;
+ 
+@@ -600,12 +606,62 @@ public final class PersistentDataStore extends GenericStore {
+             displayStates.put(displayDevice.getUniqueId(), displayState);
+         }
+         boolean result = displayState.put(key, key.getCopy(value));
++        if (key == BRIGHTNESS_KEY) {
++            DisplayDeviceConfig config = displayDevice.getDisplayDeviceConfig();
++            if (config != null && !config.isEvenDimmerAvailable()) {
++                float min = config.getBacklightFromBrightness(PowerManager.BRIGHTNESS_MIN);
++                float max = config.getBacklightFromBrightness(PowerManager.BRIGHTNESS_MAX);
++                if (BrightnessBacklightRange.isValid(min, max)) {
++                    result |= displayState.put(BACKLIGHT_MIN_KEY, min);
++                    result |= displayState.put(BACKLIGHT_MAX_KEY, max);
++                }
++            }
++        }
+         if (result) {
+             setDirty();
+         }
+         return result;
+     }
+ 
++    /** Migrates stored logical brightness while preserving the raw backlight value. */
++    public boolean migrateBrightnessBacklightRange(DisplayDevice device, float min, float max,
++            float legacyMin, float legacyMax) {
++        loadIfNeeded();
++        if (device == null || !device.hasStableUniqueId() || device.getUniqueId() == null
++                || !BrightnessBacklightRange.isValid(min, max)
++                || !BrightnessBacklightRange.isValid(legacyMin, legacyMax)) {
++            return false;
++        }
++        Map<Integer, UserState> users = super.get(USER_STATES_KEY);
++        if (users == null) return false;
++        boolean changed = false;
++        for (UserState user : users.values()) {
++            Map<String, DisplayState> displays = user.get(DISPLAY_STATES_KEY);
++            DisplayState state = displays == null ? null : displays.get(device.getUniqueId());
++            if (state == null) continue;
++            Float storedMin = state.get(BACKLIGHT_MIN_KEY);
++            Float storedMax = state.get(BACKLIGHT_MAX_KEY);
++            if ((storedMin == null) != (storedMax == null)) continue;
++            float oldMin = storedMin == null ? legacyMin : storedMin;
++            float oldMax = storedMax == null ? legacyMax : storedMax;
++            if (!BrightnessBacklightRange.isValid(oldMin, oldMax)) continue;
++            if (storedMin != null && storedMax != null && oldMin == min && oldMax == max) {
++                continue;
++            }
++            Float brightness = state.get(BRIGHTNESS_KEY);
++            if (brightness != null) {
++                float mapped = BrightnessBacklightRange.convert(brightness, oldMin, oldMax, min, max);
++                if (!Float.isFinite(mapped)) continue;
++                state.put(BRIGHTNESS_KEY, mapped);
++            }
++            state.put(BACKLIGHT_MIN_KEY, min);
++            state.put(BACKLIGHT_MAX_KEY, max);
++            changed = true;
++        }
++        if (changed) setDirty();
++        return changed;
++    }
++
+     /**
+      * Print the state of the store.
+      */
+diff --git a/services/core/java/com/android/server/display/persistence/PersistentDataStoreDelegate.java b/services/core/java/com/android/server/display/persistence/PersistentDataStoreDelegate.java
+index 51302a63de14..d3bd6ca20fe9 100644
+--- a/services/core/java/com/android/server/display/persistence/PersistentDataStoreDelegate.java
++++ b/services/core/java/com/android/server/display/persistence/PersistentDataStoreDelegate.java
+@@ -275,6 +275,18 @@ public final class PersistentDataStoreDelegate {
+         return result;
+     }
+ 
++    /** Migrates both stores so switching persistence implementations preserves brightness. */
++    public boolean migrateBrightnessBacklightRange(DisplayDevice device, float min, float max,
++            float legacyMin, float legacyMax) {
++        boolean changed = mOldStore.migrateBrightnessBacklightRange(
++                device, min, max, legacyMin, legacyMax);
++        if (mNewStore != null) {
++            changed |= mNewStore.migrateBrightnessBacklightRange(
++                    device, min, max, legacyMin, legacyMax);
++        }
++        return changed;
++    }
++
+     /**
+      * @see LegacyPersistentDataStore#getBrightnessNitsForDefaultDisplay()
+      */
+diff --git a/services/proguard.flags b/services/proguard.flags
+index 36d0f05f86ee..3f96612e942b 100644
+--- a/services/proguard.flags
++++ b/services/proguard.flags
+@@ -14,6 +14,11 @@
+ }
+ 
+ # APIs referenced by dependent JAR files and modules
++# Optional device system-server JARs implement this observer outside services.jar.
++# Preserve its constructor/API and display snapshot members across R8 shrinking.
++-keep class com.android.server.biometrics.sensors.fingerprint.UdfpsLifecycle { *; }
++-keep class com.android.server.biometrics.sensors.fingerprint.UdfpsLifecycle$DisplayState { *; }
++
+ # TODO(b/300514883): Pull @SystemApi keep rules from system-api.pro.
+ # TODO(b/373579455): Evaluate if <init> needs to be kept.
+ -keep interface android.annotation.SystemApi {
+diff --git a/services/tests/displayservicetests/src/com/android/server/display/DisplayDeviceConfigTest.java b/services/tests/displayservicetests/src/com/android/server/display/DisplayDeviceConfigTest.java
+index b36ccf133fa7..4e187b84808c 100644
+--- a/services/tests/displayservicetests/src/com/android/server/display/DisplayDeviceConfigTest.java
++++ b/services/tests/displayservicetests/src/com/android/server/display/DisplayDeviceConfigTest.java
+@@ -771,6 +771,45 @@ public final class DisplayDeviceConfigTest {
+         assertEquals(0.6f, data.maxBrightnessLimits.get(1200f), SMALL_DELTA);
+     }
+ 
++    @Test
++    public void testModernOnlyHdrReportsRatioAndStaysWithinRawNormalRange() throws IOException {
++        final float rawMin = 0.000854597f;
++        final float rawMax = 0.499938f;
++        when(mResources.getFloat(R.dimen.config_screenBrightnessSettingMinimumFloat))
++                .thenReturn(rawMin);
++        when(mResources.getFloat(R.dimen.config_screenBrightnessSettingMaximumFloat))
++                .thenReturn(rawMax);
++        when(mResources.getFloat(R.dimen.config_screenBrightnessSettingDefaultFloat))
++                .thenReturn(0.0749603f);
++        String content = "<displayConfiguration><screenBrightnessMap>"
++                + "<point><value>0.000854597</value><nits>2</nits></point>"
++                + "<point><value>0.499938</value><nits>500</nits></point>"
++                + "<point><value>1</value><nits>4500</nits></point>"
++                + "</screenBrightnessMap><hdrBrightnessConfig>"
++                + "<brightnessMap><point><first>0</first><second>1</second></point>"
++                + "</brightnessMap><brightnessIncreaseDebounceMillis>0</brightnessIncreaseDebounceMillis>"
++                + "<brightnessDecreaseDebounceMillis>0</brightnessDecreaseDebounceMillis>"
++                + "<screenBrightnessRampIncrease>0.4</screenBrightnessRampIncrease>"
++                + "<screenBrightnessRampDecrease>0.4</screenBrightnessRampDecrease>"
++                + "<sdrHdrRatioMap><point><first>2</first><second>8</second></point>"
++                + "<point><first>1200</first><second>8</second></point></sdrHdrRatioMap>"
++                + "</hdrBrightnessConfig></displayConfiguration>";
++        setupDisplayDeviceConfigFromDisplayConfigFile(content);
++
++        assertTrue(mDisplayDeviceConfig.hasSdrToHdrRatioSpline());
++        assertFalse(mDisplayDeviceConfig.getHighBrightnessModeData().isHighBrightnessModeEnabled);
++        assertEquals(0f, mDisplayDeviceConfig.getBrightnessMinimum(), SMALL_DELTA);
++        assertEquals(1f, mDisplayDeviceConfig.getBrightnessMaximum(), SMALL_DELTA);
++        assertEquals(rawMax, mDisplayDeviceConfig.getBacklightFromBrightness(1f), SMALL_DELTA);
++        assertEquals(500f, mDisplayDeviceConfig.getNitsFromBacklight(rawMax), SMALL_DELTA);
++        assertEquals(0.0749603f, mDisplayDeviceConfig.getBrightnessDefault(), SMALL_DELTA);
++        HdrBrightnessData hdr = mDisplayDeviceConfig.getHdrBrightnessData();
++        float boosted = mDisplayDeviceConfig.getHdrBrightnessFromSdr(
++                0.8f, 8f, 1f, hdr.sdrToHdrRatioSpline);
++        assertEquals(1f, boosted, SMALL_DELTA);
++        assertEquals(rawMax, mDisplayDeviceConfig.getBacklightFromBrightness(boosted), SMALL_DELTA);
++    }
++
+     private void verifyConfigValuesFromConfigResource() {
+         assertNull(mDisplayDeviceConfig.getName());
+         assertArrayEquals(mDisplayDeviceConfig.getAutoBrightnessBrighteningLevelsNits(),
+diff --git a/services/tests/displayservicetests/src/com/android/server/display/DisplayPowerControllerTest.java b/services/tests/displayservicetests/src/com/android/server/display/DisplayPowerControllerTest.java
+index 9e9bfd425974..840640f81a52 100644
+--- a/services/tests/displayservicetests/src/com/android/server/display/DisplayPowerControllerTest.java
++++ b/services/tests/displayservicetests/src/com/android/server/display/DisplayPowerControllerTest.java
+@@ -817,6 +817,36 @@ public final class DisplayPowerControllerTest {
+                 eq(BRIGHTNESS_RAMP_RATE_FAST_INCREASE), eq(false), anyFloat());
+     }
+ 
++    @Test
++    public void testLegacyHdrBrightnessRespectsClamperMaximum() {
++        when(mDisplayManagerFlagsMock.isFastHdrTransitionsEnabled()).thenReturn(true);
++        Settings.System.putInt(mContext.getContentResolver(),
++                Settings.System.SCREEN_BRIGHTNESS_MODE,
++                Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC);
++        final float sdrBrightness = 0.1f;
++        final float maximum = 0.3f;
++        when(mHolder.displayPowerState.getScreenState()).thenReturn(Display.STATE_ON);
++        when(mHolder.displayPowerState.getColorFadeLevel()).thenReturn(1.0f);
++        when(mHolder.displayPowerState.getScreenBrightness()).thenReturn(sdrBrightness);
++        when(mHolder.displayPowerState.getSdrScreenBrightness()).thenReturn(sdrBrightness);
++        when(mHolder.automaticBrightnessController.getAutomaticScreenBrightness(
++                any(BrightnessEvent.class))).thenReturn(sdrBrightness);
++        when(mHolder.hbmController.getHighBrightnessMode()).thenReturn(
++                BrightnessInfo.HIGH_BRIGHTNESS_MODE_HDR);
++        when(mHolder.hbmController.getHdrBrightnessValue()).thenReturn(0.9f);
++        when(mHolder.clamperController.clamp(any(), any(), anyFloat(), anyBoolean(), anyInt()))
++                .thenAnswer(invocation -> DisplayBrightnessState.Builder.from(mDisplayBrightnessState)
++                        .setIsSlowChange(invocation.getArgument(3))
++                        .setBrightness(invocation.getArgument(2))
++                        .setMaxBrightness(maximum).setCustomAnimationRate(-1).build());
++
++        mHolder.dpc.requestPowerState(new DisplayPowerRequest(), false);
++        advanceTime(1);
++
++        verify(mHolder.animator).animateTo(eq(maximum), eq(sdrBrightness),
++                eq(BRIGHTNESS_RAMP_RATE_FAST_INCREASE), eq(false));
++    }
++
+     @Test
+     public void testDisplayBrightnessHdr_SkipAnimationOnHdrRemoval() {
+         when(mDisplayManagerFlagsMock.isFastHdrTransitionsEnabled()).thenReturn(true);
+diff --git a/services/tests/displayservicetests/src/com/android/server/display/HighBrightnessModeControllerTest.java b/services/tests/displayservicetests/src/com/android/server/display/HighBrightnessModeControllerTest.java
+index a6ea86f7023c..0d3353f6d158 100644
+--- a/services/tests/displayservicetests/src/com/android/server/display/HighBrightnessModeControllerTest.java
++++ b/services/tests/displayservicetests/src/com/android/server/display/HighBrightnessModeControllerTest.java
+@@ -156,6 +156,62 @@ public class HighBrightnessModeControllerTest {
+         assertState(hbmc, DEFAULT_MIN, TRANSITION_POINT, HIGH_BRIGHTNESS_MODE_OFF);
+     }
+ 
++    @Test
++    public void testAllZeroTiming_noRecalculationLoopAndEligibilityStillRequired() {
++        int[] clockReads = {0};
++        final HighBrightnessModeController hbmc = createHbmCountingClockReads(clockReads);
++        hbmc.resetHbmData(DISPLAY_WIDTH, DISPLAY_HEIGHT, mDisplayToken, mDisplayUniqueId,
++                zeroTimingHbmData(), null);
++        hbmc.setAutoBrightnessEnabled(AUTO_BRIGHTNESS_ENABLED);
++        hbmc.onAmbientLuxChange(MINIMUM_LUX + 1);
++        hbmcOnBrightnessChanged(hbmc, DEFAULT_MAX);
++        assertState(hbmc, DEFAULT_MIN, DEFAULT_MAX, HIGH_BRIGHTNESS_MODE_SUNLIGHT);
++
++        clockReads[0] = 0;
++        advanceTime(1000);
++        assertEquals("No quota timer should execute for all-zero timing", 0, clockReads[0]);
++        assertState(hbmc, DEFAULT_MIN, DEFAULT_MAX, HIGH_BRIGHTNESS_MODE_SUNLIGHT);
++
++        hbmc.onAmbientLuxChange(MINIMUM_LUX - 1);
++        assertState(hbmc, DEFAULT_MIN, TRANSITION_POINT, HIGH_BRIGHTNESS_MODE_OFF);
++        hbmc.onAmbientLuxChange(MINIMUM_LUX + 1);
++        hbmc.setAutoBrightnessEnabled(AUTO_BRIGHTNESS_DISABLED);
++        assertState(hbmc, DEFAULT_MIN, TRANSITION_POINT, HIGH_BRIGHTNESS_MODE_OFF);
++    }
++
++    @Test
++    public void testResetToZeroTiming_cancelsPreviousQuotaTimer() {
++        int[] clockReads = {0};
++        final HighBrightnessModeController hbmc = createHbmCountingClockReads(clockReads);
++        hbmc.setAutoBrightnessEnabled(AUTO_BRIGHTNESS_ENABLED);
++        hbmc.onAmbientLuxChange(MINIMUM_LUX + 1);
++        hbmcOnBrightnessChanged(hbmc, DEFAULT_MAX);
++        hbmc.resetHbmData(DISPLAY_WIDTH, DISPLAY_HEIGHT, mDisplayToken, mDisplayUniqueId,
++                zeroTimingHbmData(), null);
++        clockReads[0] = 0;
++        advanceTime(TIME_ALLOWED_IN_WINDOW_MILLIS + 1);
++        assertEquals("The old timed configuration must not keep a callback", 0, clockReads[0]);
++        assertState(hbmc, DEFAULT_MIN, DEFAULT_MAX, HIGH_BRIGHTNESS_MODE_SUNLIGHT);
++    }
++
++    private HighBrightnessModeData zeroTimingHbmData() {
++        return new HighBrightnessModeData(MINIMUM_LUX, TRANSITION_POINT, 0, 0, 0,
++                ALLOW_IN_LOW_POWER_MODE, HDR_PERCENT_OF_SCREEN_REQUIRED_DEFAULT,
++                null, null, true);
++    }
++
++    private HighBrightnessModeController createHbmCountingClockReads(int[] reads) {
++        initHandler(null);
++        when(mInjectorMock.getClock()).thenReturn(() -> {
++            reads[0]++;
++            return mClock.now();
++        });
++        mHighBrightnessModeMetadata = new HighBrightnessModeMetadata();
++        return new HighBrightnessModeController(mInjectorMock, mHandler, DISPLAY_WIDTH,
++                DISPLAY_HEIGHT, mDisplayToken, mDisplayUniqueId, DEFAULT_MIN, DEFAULT_MAX,
++                DEFAULT_HBM_DATA, null, () -> {}, mHighBrightnessModeMetadata, mContextSpy);
++    }
++
+     @Test
+     public void testAutoBrightnessEnabled_NoLux() {
+         final HighBrightnessModeController hbmc = createDefaultHbm();
+diff --git a/services/tests/displayservicetests/src/com/android/server/display/LegacyPersistentDataStoreTest.java b/services/tests/displayservicetests/src/com/android/server/display/LegacyPersistentDataStoreTest.java
+index f0b7e4971af9..500ca0e7a679 100644
+--- a/services/tests/displayservicetests/src/com/android/server/display/LegacyPersistentDataStoreTest.java
++++ b/services/tests/displayservicetests/src/com/android/server/display/LegacyPersistentDataStoreTest.java
+@@ -477,6 +477,74 @@ public class LegacyPersistentDataStoreTest {
+         assertTrue(Float.isNaN(unknownUserBrightness));
+     }
+ 
++    @Test
++    public void testBrightnessRangeMigration_allUsersOnceAndRoundTrip() {
++        DisplayDevice device = createTestDisplayDevice(mDisplayAdapter, "range:primary");
++        DisplayDevice other = createTestDisplayDevice(mDisplayAdapter, "range:other");
++        mDataStore.setBrightness(device, 0.5f, 1);
++        mDataStore.setBrightness(device, 0.8f, 2);
++        mDataStore.setBrightness(other, 0.7f, 1);
++        float min = 0.000854597f;
++        float oldMax = 0.499938f;
++        assertTrue(mDataStore.migrateBrightnessBacklightRange(device, min, 1, min, oldMax));
++        assertEquals(0.24975516f, mDataStore.getBrightness(device, 1), 0.000001f);
++        assertEquals(0.39960822f, mDataStore.getBrightness(device, 2), 0.000001f);
++        assertEquals(0.7f, mDataStore.getBrightness(other, 1), 0);
++        assertTrue(Float.isNaN(mDataStore.getBrightness(device, 999)));
++
++        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
++        mInjector.setWriteStream(bytes);
++        mDataStore.saveIfNeeded();
++        mTestLooper.dispatchAll();
++        TestInjector reload = new TestInjector();
++        reload.setReadStream(new ByteArrayInputStream(bytes.toByteArray()));
++        PersistentDataStore restored = new PersistentDataStore(reload);
++        restored.loadIfNeeded();
++        assertFalse(restored.migrateBrightnessBacklightRange(device, min, 1, min, oldMax));
++        assertEquals(0.24975516f, restored.getBrightness(device, 1), 0.000001f);
++        restored.setBrightness(device, 0.6f, 1);
++        assertFalse(restored.migrateBrightnessBacklightRange(device, min, 1, min, oldMax));
++        assertEquals(0.6f, restored.getBrightness(device, 1), 0);
++    }
++
++    @Test
++    public void testBrightnessRangeMigration_preservesLegacyDefaultFallback() {
++        DisplayDevice device = createTestDisplayDevice(mDisplayAdapter, "range:default");
++        String xml = "<display-manager-state><display-states>"
++                + "<display unique-id=\"range:default\"><brightness-value>0.5</brightness-value>"
++                + "</display></display-states></display-manager-state>";
++        mInjector.setReadStream(new ByteArrayInputStream(xml.getBytes(UTF_8)));
++        mDataStore.loadIfNeeded();
++        assertTrue(mDataStore.migrateBrightnessBacklightRange(device,
++                0.000854597f, 1, 0.000854597f, 0.499938f));
++        assertEquals(0.24975516f, mDataStore.getBrightness(device, 1), 0.000001f);
++        assertEquals(0.24975516f, mDataStore.getBrightness(device, 2), 0.000001f);
++    }
++
++    @Test
++    public void testBrightnessRangeMigration_newInstallAndDisabledConfig() {
++        DisplayDevice device = createTestDisplayDevice(mDisplayAdapter, "range:new");
++        assertFalse(mDataStore.migrateBrightnessBacklightRange(device, 0, 1, -2, -2));
++        assertTrue(mDataStore.migrateBrightnessBacklightRange(device, 0, 1, 0, 0.5f));
++        assertTrue(Float.isNaN(mDataStore.getBrightness(device, 1)));
++        assertFalse(mDataStore.migrateBrightnessBacklightRange(device, 0, 1, 0, 0.5f));
++    }
++
++    @Test
++    public void testBrightnessRangeMigration_corruptMetadataOnlyDropsBrightness() {
++        DisplayDevice device = createTestDisplayDevice(mDisplayAdapter, "range:corrupt");
++        String xml = "<display-manager-state><display-states>"
++                + "<display unique-id=\"range:corrupt\"><color-mode>5</color-mode>"
++                + "<brightness-backlight-range min=\"bad\" max=\"1\"/>"
++                + "<brightness-value user-serial=\"1\">0.5</brightness-value>"
++                + "</display></display-states></display-manager-state>";
++        mInjector.setReadStream(new ByteArrayInputStream(xml.getBytes(UTF_8)));
++        mDataStore.loadIfNeeded();
++        assertTrue(mDataStore.migrateBrightnessBacklightRange(device, 0, 1, 0, 0.5f));
++        assertTrue(Float.isNaN(mDataStore.getBrightness(device, 1)));
++        assertEquals(5, mDataStore.getColorMode(device));
++    }
++
+     @Test
+     public void testLoadingBrightnessConfigurations() {
+         String contents = """
+diff --git a/services/tests/displayservicetests/src/com/android/server/display/brightness/clamper/HdrBrightnessModifierTest.kt b/services/tests/displayservicetests/src/com/android/server/display/brightness/clamper/HdrBrightnessModifierTest.kt
+index 0c60f65c7a3e..f1798dbc08ba 100644
+--- a/services/tests/displayservicetests/src/com/android/server/display/brightness/clamper/HdrBrightnessModifierTest.kt
++++ b/services/tests/displayservicetests/src/com/android/server/display/brightness/clamper/HdrBrightnessModifierTest.kt
+@@ -87,6 +87,58 @@ class HdrBrightnessModifierTest {
+         assertThat(testInjector.registeredToken).isEqualTo(mockDisplayBinder)
+     }
+ 
++    @Test
++    fun deviceHdrReport_unknownUntilFirstActualLayerReport() {
++        initHdrModifier()
++        val reports = mutableListOf<Pair<Boolean, Boolean>>()
++        modifier.setHdrLayerListener { known, present -> reports.add(known to present) }
++        assertThat(reports).containsExactly(false to false)
++
++        // SF classifies extended-range RGB by desired HDR headroom. No PQ/HLG token exists
++        // in this callback and the policy must not try to infer HDR from an app or dataspace.
++        setupHdrLayer()
++        assertThat(reports.last()).isEqualTo(true to true)
++        testInjector.registeredHdrListener!!.onHdrInfoChanged(
++            mockDisplayBinder, 0, 0, 0, 0, 1f)
++        testHandler.flush()
++        assertThat(reports.last()).isEqualTo(true to false)
++        modifier.stop()
++        assertThat(reports.last()).isEqualTo(false to false)
++    }
++
++    @Test
++    fun deviceHdrReport_oldSubscriptionCannotRestoreHdrAfterDisplayChange() {
++        initHdrModifier()
++        val reports = mutableListOf<Pair<Boolean, Boolean>>()
++        modifier.setHdrLayerListener { known, present -> reports.add(known to present) }
++        val oldListener = testInjector.registeredHdrListener!!
++        // Queue a report, then remove and re-add even the same token before dispatching it.
++        oldListener.onHdrInfoChanged(mockDisplayBinder, 1, 100, 100, 0, MAX_HDR_RATIO)
++        whenever(mockDisplayDeviceConfig.hdrBrightnessData).thenReturn(null)
++        modifier.onDisplayChanged(dummyData)
++        whenever(mockDisplayDeviceConfig.hdrBrightnessData).thenReturn(createHdrBrightnessData())
++        modifier.onDisplayChanged(dummyData)
++        testHandler.flush()
++        assertThat(reports.last()).isEqualTo(false to false)
++        // Old listener may still finish an IPC after re-registration with that token.
++        oldListener.onHdrInfoChanged(mockDisplayBinder, 1, 100, 100, 0, MAX_HDR_RATIO)
++        testHandler.flush()
++        assertThat(reports.last()).isEqualTo(false to false)
++        setupHdrLayer()
++        assertThat(reports.last()).isEqualTo(true to true)
++    }
++
++    @Test
++    fun deviceHdrReport_wrongDisplayTokenIgnored() {
++        initHdrModifier()
++        val reports = mutableListOf<Pair<Boolean, Boolean>>()
++        modifier.setHdrLayerListener { known, present -> reports.add(known to present) }
++        testInjector.registeredHdrListener!!.onHdrInfoChanged(
++            mockDisplayBinderOther, 1, 100, 100, 0, MAX_HDR_RATIO)
++        testHandler.flush()
++        assertThat(reports).containsExactly(false to false)
++    }
++
+     @Test
+     fun hdrListenerNotRegisteredOnInit_hdrDataMissing() {
+         initHdrModifier(hdrBrightnessData = null)
+@@ -613,6 +665,39 @@ class HdrBrightnessModifierTest {
+         assertModifierState(hdrRatio = expectedSdrHdrRatio, hdrBrightness = expectedBrightness)
+     }
+ 
++    @Test
++    fun hdrBrightnessRespectsExistingThermalCap() {
++        initHdrModifier()
++        setupDisplay()
++        setupHdrLayer()
++        whenever(mockDisplayDeviceConfig.getHdrBrightnessFromSdr(
++            0.2f, MAX_HDR_RATIO, 1f, mockSpline)).thenReturn(0.9f)
++        val state = DisplayBrightnessState.builder().setBrightness(0.2f).setMaxBrightness(0.3f)
++
++        modifier.apply(mockRequest, state)
++
++        assertThat(state.hdrBrightness).isEqualTo(0.3f)
++        val aggregated = ModifiersAggregatedState()
++        aggregated.mMaxBrightness = 0.3f
++        modifier.applyStateChange(aggregated)
++        assertThat(aggregated.mMaxHdrBrightness).isEqualTo(0.3f)
++    }
++
++    @Test
++    fun hdrOverrideAlsoRespectsExistingThermalCap() {
++        initHdrModifier()
++        setupDisplay()
++        setupHdrLayer()
++        whenever(mockDisplayDeviceConfig.getHdrBrightnessFromSdr(0.2f, 7f)).thenReturn(0.9f)
++        testInjector.registeredHdrOverrideListener!!.onChanged(HdrBoostOverride.forSdrHdrRatio(7f))
++        testHandler.flush()
++        val state = DisplayBrightnessState.builder().setBrightness(0.2f).setMaxBrightness(0.3f)
++
++        modifier.apply(mockRequest, state)
++
++        assertThat(state.hdrBrightness).isEqualTo(0.3f)
++    }
++
+     // Helper functions
+     private fun setupHdrLayer(width: Int = 100, height: Int = 100,
+         maxHdrRatio: Float = MAX_HDR_RATIO
+@@ -773,4 +858,4 @@ class HdrBrightnessModifierTest {
+         )
+         private const val MAX_HDR_RATIO = 8f
+     }
+-}
+\ No newline at end of file
++}
+
+base-commit: 22de88b7b8eb979c816669c7963dee66ae4953cd
+-- 
+2.53.0
+
+
+From 1930868640aab41d79dc25a148276ce02bbad118 Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Sat, 14 Nov 2026 10:17:18 +0800
+Subject: [PATCH 2/6] display: restore the device brightness reason Javadoc
+ opener
+
+The Android 17 migration left the DEVICE_POLICY documentation without its opening comment after merging upstream PLUGIN and LUX constants. Turbine failed with unexpected token at BrightnessInfo.java:115. Restore the Javadoc delimiter. JDK 21 parse-only validation passed for all 67 changed migration Java files. Full Android header compilation and IMG rebuild pending.
+
+Change-Id: Idb5e6a1447dd33f11abd762ad5e26bce1ddbf8ac
+---
+ core/java/android/hardware/display/BrightnessInfo.java | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/core/java/android/hardware/display/BrightnessInfo.java b/core/java/android/hardware/display/BrightnessInfo.java
+index 3db4bcb6e4a3..aa1e6d5bcc0a 100644
+--- a/core/java/android/hardware/display/BrightnessInfo.java
++++ b/core/java/android/hardware/display/BrightnessInfo.java
+@@ -112,6 +112,8 @@ public final class BrightnessInfo implements Parcelable {
+      * Maximum brightness is restricted due to the current lux.
+      */
+     public static final int BRIGHTNESS_MAX_REASON_LUX = 7;
++
++    /**
+      * Maximum brightness is restricted by device-specific content/operating conditions or
+      * unavailable policy input. This does not indicate that a thermal limit was reached.
+      */
+-- 
+2.53.0
+
+
+From 6935a1c405573b277bc1aedceb47780688ef5ea7 Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Sun, 15 Nov 2026 01:20:27 +0800
+Subject: [PATCH 3/6] rothko: keep UDFPS overlay-hidden event outside SDK API
+
+Attempt 25 API validation includes the local UDFPS_UI_OVERLAY_HIDDEN field in removed.txt because @hide was inline prose rather than a Javadoc block tag. Put it on its own tag line, matching adjacent internal events. This corrects the existing local framework extension; public/removed SDK signatures remain unchanged. Actual current host metalava on a matching fixture exports the field before and omits it after, both runs exit 0. Diff check passes. Full framework API validation, unified IMG and device UDFPS acceptance pending.
+
+Change-Id: Ife7e394375db4422129c24d66a33c37766897889
+---
+ .../android/hardware/fingerprint/FingerprintManager.java     | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/core/java/android/hardware/fingerprint/FingerprintManager.java b/core/java/android/hardware/fingerprint/FingerprintManager.java
+index 6ccf3baac6c6..946a5a939c74 100644
+--- a/core/java/android/hardware/fingerprint/FingerprintManager.java
++++ b/core/java/android/hardware/fingerprint/FingerprintManager.java
+@@ -129,7 +129,10 @@ public class FingerprintManager implements BiometricAuthenticator, BiometricFing
+      */
+     public static final int UDFPS_UI_READY = 2;
+ 
+-    /** The UDFPS overlay has been removed. @hide */
++    /**
++     * The UDFPS overlay has been removed.
++     * @hide
++     */
+     public static final int UDFPS_UI_OVERLAY_HIDDEN = 3;
+ 
+     /**
+-- 
+2.53.0
+
+
+From 1c4ee1fd157440da6352b56c31a1846e088ccb79 Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Wed, 18 Nov 2026 08:58:09 +0800
+Subject: [PATCH 4/6] SystemUI: recover AOD drawing on the next scheduled clock
+ tick
+
+Rothko LineageOS 24.0-20261115 shows an AOD present-fence warning while minute scheduling continues. The enabled draw controller latched failure until a display or window lifecycle change, leaving later minute ticks unable to start drawing. Re-arm from the existing scheduled clock callback only; retain bounded leases, stale-frame guards and the existing resource/flag opt-in.
+
+The controller owns failure lifecycle and has no overlay for this transition. Base 22de88b7b8eb979c816669c7963dee66ae4953cd, previous integration tree 2b12783cdb4c23ddfdfdb5771f7b0df6574b7bf1. 18 host lifecycle scenarios and whitespace checks passed. Build, flash and physical clock acceptance pending.
+
+Change-Id: I15b8727470903e8074145cf1f5bbc5eb8a2289ef
+---
+ .../android/systemui/doze/DozeSuspendDrawController.java   | 7 +++++++
+ .../android/systemui/statusbar/phone/DozeServiceHost.java  | 2 +-
+ 2 files changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeSuspendDrawController.java b/packages/SystemUI/src/com/android/systemui/doze/DozeSuspendDrawController.java
+index 17dc566da1c0..eca7291b4b0f 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeSuspendDrawController.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeSuspendDrawController.java
+@@ -99,6 +99,13 @@ public final class DozeSuspendDrawController implements View.OnAttachStateChange
+         prepare();
+     }
+ 
++    /** The next scheduled clock update can recover from an earlier failed presentation. */
++    public void onTimeTick() {
++        if (!mEnabled || !mTargetSuspend) return;
++        mFailed = false;
++        onContentChanged();
++    }
++
+     private void prepare() {
+         if (mFailed || mView == null || !mView.isAttachedToWindow()) return;
+         if (!mListening) {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
+index 7c8f59247342..33fa87c72689 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
+@@ -391,7 +391,7 @@ public final class DozeServiceHost implements DozeHost {
+     @MainThread
+     public void dozeTimeTick() {
+         TraceUtils.trace("DozeServiceHost#dozeTimeTick", () -> {
+-            mDozeSuspendDrawController.onContentChanged();
++            mDozeSuspendDrawController.onTimeTick();
+             mKeyguardUpdateMonitor.triggerTimeUpdate();
+             mDozeInteractor.dozeTimeTick();
+             mAuthController.dozeTimeTick();
+-- 
+2.53.0
+
+
+From 428053776d135969167356de82a7773de7c5991e Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Wed, 18 Nov 2026 09:22:13 +0800
+Subject: [PATCH 5/6] SystemUI: use the upstream AOD clock tick delivery
+
+Upstream 81d99756766d4 (b/393470511) already collects the repository tick in KeyguardViewMediator and calls KeyguardUpdateMonitor. The mediator is a CoreStartable and was observed initialized on the Rothko LineageOS 24 baseline. Keep the draw recovery before dispatch and remove the redundant direct notification; keep KeyguardUpdateMonitor for authentication callbacks.
+
+Reviewed the pinned source flow and checked active mediator state on device. Whitespace check passed. Pending integration replay and validation after the in-flight SystemUI build finishes.
+---
+ .../com/android/systemui/statusbar/phone/DozeServiceHost.java    | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
+index 33fa87c72689..1947fb7424d8 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
+@@ -392,7 +392,6 @@ public final class DozeServiceHost implements DozeHost {
+     public void dozeTimeTick() {
+         TraceUtils.trace("DozeServiceHost#dozeTimeTick", () -> {
+             mDozeSuspendDrawController.onTimeTick();
+-            mKeyguardUpdateMonitor.triggerTimeUpdate();
+             mDozeInteractor.dozeTimeTick();
+             mAuthController.dozeTimeTick();
+             if (mAmbientIndicationContainer instanceof DozeReceiver) {
+-- 
+2.53.0
+
+
+From 5b6ca2cc5b1e8b5187889a93def3bb9cbb2fa4b4 Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Wed, 18 Nov 2026 22:29:06 +0800
+Subject: [PATCH 6/6] SystemUI: allow AOD sensor buckets to confirm dimming
+
+Rothko can emit a new low bucket followed by high in 100 ms when relighting after brief extreme darkness. By the device backlight adapter both confirmed and transient low buckets are the same float. Keep confirmation at the point that owns sensor buckets and the subscription lifecycle.
+
+Default to immediate updates with an empty interval table. On opted-in AOD use a cancellable wakeup alarm for a dimmer configured bucket. The first sample and unconfigured buckets remain immediate. Collect repeats without extending the deadline and cancel on superseding samples or listener removal.
+
+Pinned upstream base: 22de88b7b8eb979c816669c7963dee66ae4953cd. Device-side configuration is required. Eight host scenarios using the production policy methods and AlarmTimeout passed. Full Android build and device acceptance pending.
+
+Change-Id: I1c526caa3cc8977c16e25a888a052643f5807a32
+---
+ packages/SystemUI/res/values/config.xml       |  4 ++
+ .../systemui/doze/DozeScreenBrightness.java   | 55 ++++++++++++++++++-
+ 2 files changed, 57 insertions(+), 2 deletions(-)
+
+diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
+index eda06424cf83..37f7728de56f 100644
+--- a/packages/SystemUI/res/values/config.xml
++++ b/packages/SystemUI/res/values/config.xml
+@@ -329,6 +329,10 @@
+         <item>28</item> <!-- 4: SUN -->
+     </integer-array>
+ 
++    <!-- Doze: Optional confirmation interval in milliseconds for a dimmer sensor bucket in
++               an existing AOD session. Missing entries and nonpositive values apply immediately. -->
++    <integer-array name="config_doze_brightness_sensor_to_dimming_delay" />
++
+     <!-- Doze: Table that translates sensor values from the doze_brightness_sensor_type sensor
+                to an opacity value for a black scrim that is overlayed in AOD1.
+                Valid range is from 0 (transparent) to 255 (opaque).
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeScreenBrightness.java b/packages/SystemUI/src/com/android/systemui/doze/DozeScreenBrightness.java
+index 59310bfef134..b25bb520b8eb 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeScreenBrightness.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeScreenBrightness.java
+@@ -23,6 +23,7 @@ import static com.android.systemui.keyguard.WakefulnessLifecycle.WAKEFULNESS_GOI
+ import static java.lang.Integer.max;
+ 
+ import android.annotation.SuppressLint;
++import android.app.AlarmManager;
+ import android.content.BroadcastReceiver;
+ import android.content.Context;
+ import android.content.Intent;
+@@ -51,6 +52,7 @@ import com.android.systemui.keyguard.WakefulnessLifecycle;
+ import com.android.systemui.scene.shared.flag.SceneContainerFlag;
+ import com.android.systemui.statusbar.phone.DozeParameters;
+ import com.android.systemui.statusbar.policy.DevicePostureController;
++import com.android.systemui.util.AlarmTimeout;
+ import com.android.systemui.util.kotlin.JavaAdapterKt;
+ import com.android.systemui.util.sensors.AsyncSensorManager;
+ import com.android.systemui.util.settings.SystemSettings;
+@@ -104,6 +106,7 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+     private Job mWallpaperSupportsAmbientModeJob = null;
+     private boolean mWallpaperSupportsAmbientMode;
+     private final float[] mSensorToBrightness;
++    private final int[] mSensorToDimmingDelayMillis;
+     private final int[] mSensorToWallpaperScrimOpacity;
+     private final int[] mSensorToScrimOpacity;
+     private final float mScreenBrightnessDim;
+@@ -115,6 +118,8 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+     private boolean mPaused = false;
+     private boolean mScreenOff = false;
+     private int mLastSensorValue = -1;
++    private AlarmTimeout mPendingDimming;
++    private int mPendingSensorValue = -1;
+     private DozeMachine.State mState = DozeMachine.State.UNINITIALIZED;
+ 
+     /**
+@@ -175,6 +180,8 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+             }
+         }
+         mSensorToBrightness = sensorToBrightness;
++        mSensorToDimmingDelayMillis = context.getResources().getIntArray(
++                com.android.systemui.res.R.array.config_doze_brightness_sensor_to_dimming_delay);
+         mSensorToScrimOpacity = alwaysOnDisplayPolicy.dimmingScrimArray;
+         mSensorToWallpaperScrimOpacity = alwaysOnDisplayPolicy.wallpaperDimmingScrimArray;
+ 
+@@ -227,13 +234,56 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+     public void onSensorChanged(SensorEvent event) {
+         TraceUtils.trace(() -> "DozeScreenBrightness.onSensorChanged" + event.values[0], () -> {
+             if (mRegistered) {
+-                mLastSensorValue = (int) event.values[0];
+-                updateBrightnessAndReady(false /* force */);
++                updateSensorValue((int) event.values[0]);
+             }
+             return Unit.INSTANCE;
+         });
+     }
+ 
++    private void updateSensorValue(int sensorValue) {
++        if (mPendingDimming != null && mPendingSensorValue == sensorValue) {
++            return;
++        }
++        cancelPendingDimming();
++        int delayMillis = sensorValue >= 0 && sensorValue < mSensorToDimmingDelayMillis.length
++                ? mSensorToDimmingDelayMillis[sensorValue] : 0;
++        if (delayMillis > 0 && isSteadyAod()) {
++            float target = computeBrightness(sensorValue);
++            if (target >= 0 && target < computeBrightness(mLastSensorValue)) {
++                mPendingSensorValue = sensorValue;
++                // A fresh listener per request keeps a canceled delivery from applying a
++                // later request early. No wake lock is held while waiting for new samples.
++                mPendingDimming = new AlarmTimeout(mContext.getSystemService(AlarmManager.class),
++                        () -> {
++                            mPendingDimming = null;
++                            mPendingSensorValue = -1;
++                            applySensorValue(sensorValue);
++                        }, "doze_brightness_dimming", mHandler);
++                mPendingDimming.schedule(delayMillis, AlarmTimeout.MODE_IGNORE_IF_SCHEDULED);
++                return;
++            }
++        }
++        applySensorValue(sensorValue);
++    }
++
++    private boolean isSteadyAod() {
++        return mState == DozeMachine.State.DOZE_AOD || mState == DozeMachine.State.DOZE_AOD_DOCKED
++                || mState == DozeMachine.State.DOZE_AOD_MINMODE;
++    }
++
++    private void cancelPendingDimming() {
++        if (mPendingDimming != null) {
++            mPendingDimming.cancel();
++            mPendingDimming = null;
++            mPendingSensorValue = -1;
++        }
++    }
++
++    private void applySensorValue(int sensorValue) {
++        mLastSensorValue = sensorValue;
++        updateBrightnessAndReady(false /* force */);
++    }
++
+     public void updateBrightnessAndReady(boolean force) {
+         if (force || mRegistered || mDebugBrightnessBucket != -1) {
+             int sensorValue = mDebugBrightnessBucket == -1
+@@ -384,6 +434,7 @@ public class DozeScreenBrightness extends BroadcastReceiver implements DozeMachi
+                     SensorManager.SENSOR_DELAY_NORMAL, mHandler);
+             mLastSensorValue = -1;
+         } else if (!enabled && mRegistered) {
++            cancelPendingDimming();
+             mSensorManager.unregisterListener(this);
+             mRegistered = false;
+             mLastSensorValue = -1;
+-- 
+2.53.0
+

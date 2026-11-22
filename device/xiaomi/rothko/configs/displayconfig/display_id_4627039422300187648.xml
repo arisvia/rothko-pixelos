@@ -1,0 +1,86 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<displayConfiguration>
+    <!-- Stock nits/backlight calibration is linear in the shipped DDC implementation.
+         A16 needs the explicit interpolation attribute to preserve those segments. -->
+    <screenBrightnessMap interpolation="linear">
+        <point>
+            <value>0.000854597</value>
+            <nits>2.0</nits>
+        </point>
+        <point>
+            <value>0.499938</value>
+            <nits>500.0</nits>
+        </point>
+        <point>
+            <value>0.699914540</value>
+            <nits>700.0</nits>
+        </point>
+        <point>
+            <value>0.952386766</value>
+            <nits>1600.0</nits>
+        </point>
+        <point>
+            <value>1.0</value>
+            <nits>4500.0</nits>
+        </point>
+    </screenBrightnessMap>
+    <!-- Stock sunlight admission and ratio map. A16 HdrBrightnessData derives its
+         standard HDR fallback from this node; keep upstream transition animation.
+         The device policy independently limits ordinary SDR/HDR and conditional peak. -->
+    <highBrightnessMode enabled="true">
+        <!-- Transition point brightness from normal to HBM mode -->
+        <transitionPoint>0.499938</transitionPoint>
+        <!-- Minimum lux to enter HBM -->
+        <minimumLux>6001</minimumLux>
+        <!-- Time limitation for HBM-->
+        <timing>
+            <timeWindowSecs>0</timeWindowSecs>
+            <timeMaxSecs>0</timeMaxSecs>
+            <timeMinSecs>0</timeMinSecs>
+        </timing>
+        <!-- A16 does not consume stock thermalStatusLimit. The stock device policy
+             applies board-temperature/safety nits bounds to SDR and HDR instead. -->
+        <!-- Low power mode limitation for HBM -->
+        <allowInLowPowerMode>true</allowInLowPowerMode>
+        <minimumHdrPercentOfScreen>0</minimumHdrPercentOfScreen>
+        <sdrHdrRatioMap>
+            <point>
+                <sdrNits>2.0</sdrNits>
+                <hdrRatio>8.0</hdrRatio>
+            </point>
+            <point>
+                <sdrNits>1200.0</sdrNits>
+                <hdrRatio>8.0</hdrRatio>
+            </point>
+        </sdrHdrRatioMap>
+    </highBrightnessMode>
+    <!-- Approximate the stock automatic ramp over 50-100 nits (stock darkening
+         curve knots) in upstream HLG units. Use the stock 4 s brightening window
+         and 265-to-50-nit darkening estimate to bound longer ramps. The two
+         fast entries preserve the framework defaults (all four are required). -->
+    <screenBrightnessRampFastDecrease>0.7047244</screenBrightnessRampFastDecrease>
+    <screenBrightnessRampFastIncrease>0.7047244</screenBrightnessRampFastIncrease>
+    <screenBrightnessRampSlowDecrease>0.01694</screenBrightnessRampSlowDecrease>
+    <screenBrightnessRampSlowIncrease>0.04</screenBrightnessRampSlowIncrease>
+    <screenBrightnessRampIncreaseMaxMillis>4000</screenBrightnessRampIncreaseMaxMillis>
+    <screenBrightnessRampDecreaseMaxMillis>15700</screenBrightnessRampDecreaseMaxMillis>
+    <ambientLightHorizonLong>1500</ambientLightHorizonLong>
+    <ambientLightHorizonShort>1000</ambientLightHorizonShort>
+    <!-- Stock DozeBrightnessStrategyImpl uses calibrated 5/60 nit targets.
+         These are backlight values interpolated from this panel's stock map;
+         A16 DisplayDeviceConfig.loadDozeBrightness converts them to framework
+         brightness. Do not replace them with brightness percentages.
+         AOD sensor values 3/5 select low, 4 selects high. Values 0..2 are not
+         brightness buckets; keep brightness and let the proximity path decide
+         whether the display should pause. The dedicated OEM AOD command route
+         is required separately; this table alone does not restore that route. -->
+    <dozeBrightnessSensorValueToBrightness>
+        <item>-1</item>
+        <item>-1</item>
+        <item>-1</item>
+        <item>0.003861124</item>
+        <item>0.058980776</item>
+        <item>0.003861124</item>
+    </dozeBrightnessSensorValueToBrightness>
+    <defaultDozeBrightness>0.003861124</defaultDozeBrightness>
+</displayConfiguration>

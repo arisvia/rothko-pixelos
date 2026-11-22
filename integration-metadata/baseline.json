@@ -1,0 +1,41 @@
+{
+  "date": "2026-11-19",
+  "firmware": "OS3.0.307.0.WNNCNXM",
+  "framework": "LineageOS 24.0 / Android 17",
+  "stock_vendor_api": 34,
+  "device_repositories": [
+    {
+      "repository": "android_device_xiaomi_rothko",
+      "path": "device/xiaomi/rothko",
+      "commit": "c18784b8137853629f78ad56199107145c686c4b"
+    },
+    {
+      "repository": "proprietary_vendor_xiaomi_rothko",
+      "path": "vendor/xiaomi/rothko",
+      "commit": "23dcced3b5d1961ccb7282b6c74360310d61b046"
+    },
+    {
+      "repository": "rothko-kernel-extraction",
+      "path": "device/xiaomi/rothko-kernel",
+      "commit": "18ffbb2bc0789d67c23b45a9da4a0bf22a84971e"
+    }
+  ],
+  "platform_series": 16,
+  "platform_commits": 31,
+  "manifest_projects": 1242,
+  "pinned_manifest_sha256": "6d384f46118a338c95236bbfd8f5f0f031681d9979170117c6681e02c45559f4",
+  "payload_counts": {
+    "device": 778,
+    "vendor": 3061,
+    "kernel_material_recipe": 581
+  },
+  "clean_full_rom_build_passed": false,
+  "runtime_acceptance_passed": false,
+  "source_only": true,
+  "first_stage_probe_included": false,
+  "lhdc_inputs": "inputs/lhdc/SHA256SUMS",
+  "replay_record": "history/2026-11-19-lineageos-24.0.json",
+  "companion_branch": "lineageos-24.0",
+  "reference_local_build": "rothko-lineage-24.0-user-20261119.zip",
+  "reference_local_build_completed": true
+}

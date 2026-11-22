@@ -1,0 +1,35 @@
+From 4dea34a5e04635de73913d8157c138058736c10c Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Sat, 14 Nov 2026 00:51:04 +0800
+Subject: [PATCH] rothko: port bionic integration to Android 17
+
+Carry the final 23.2 device integration delta onto the official 24.0 tree.
+Old upstream base: ff9fe01e7e1e81febaf32b15fa561aec480a112c
+Recorded device baseline: 40570e8752a8119f2750a8ce44f7d76a2f0bec93
+New upstream target: ff3bb041547924ac1a7504e4b3bd3ea18169ca2f
+
+Three-way tree integration and whitespace checks passed. Compilation and
+24.0 device validation are pending. Historical reverted changes are
+represented by their final net effect. The project migration record
+LINEAGE_24_MIGRATION_20261114.zh-CN.md tracks companion repository pins.
+---
+ libc/Android.bp | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/libc/Android.bp b/libc/Android.bp
+index 73cda9a61fa2ea398f34790e2c0a6e580c7de2d2..3f81e970e3349f122174ab79fb3ade26304c0e65 100644
+--- a/libc/Android.bp
++++ b/libc/Android.bp
+@@ -1982,10 +1982,12 @@ cc_defaults {
+         "bionic/__cxa_pure_virtual.cpp",
+         "bionic/new.cpp",
+     ],
++    min_sdk_version: "33",
+     static_ndk_lib: true,
+     static_libs: ["libasync_safe"],
+     apex_available: [
+         "//apex_available:platform",
++        "com.android.bt",
+     ],
+ 
+     static: {

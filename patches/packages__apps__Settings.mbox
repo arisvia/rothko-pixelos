@@ -1,0 +1,1671 @@
+From 65a3cddccf798b6ee4d5b8fd60b8649878baee1b Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Sat, 14 Nov 2026 08:34:31 +0800
+Subject: [PATCH 1/2] rothko: adapt packages/apps/Settings integration to
+ Android 17
+
+Official 24.0 target: 31b1a9f1cab9638bc6af9f4e6412fbf3b3a7947a
+Recorded 23.2 baseline: af4781d63516ea942a741964ce01aafe82e03fc3
+
+Resolve against the 24.0 APIs and preserve device integration contracts.
+Prefer the upstream codec naming and HAL-owned face preview interfaces.
+Display persistence migration covers legacy and refactored stores.
+SurfaceFlinger power notifications follow the upstream asynchronous result.
+Details and companion dependencies are recorded in the project document
+LINEAGE_24_MIGRATION_20261114.zh-CN.md.
+
+Validation: whitespace and conflict-marker checks passed. Extracted
+brightness persistence checks passed where applicable. Android compilation,
+full platform tests and flashed 24.0 acceptance remain pending.
+---
+ .../bluetooth_audio_sample_rate_dialog.xml    |  10 +
+ .../bluetooth_lhdc_audio_latency_dialog.xml   |  49 +++
+ .../bluetooth_lhdc_audio_lossless_dialog.xml  |  49 +++
+ .../bluetooth_lhdc_audio_quality_dialog.xml   |  91 +++++
+ res/xml/bluetooth_development_settings.xml    |  27 ++
+ .../face/FaceFeatureProviderImpl.java         |  14 +
+ .../BluetoothDetailsProfilesController.java   |   2 +-
+ .../development/BluetoothA2dpConfigStore.java |  20 +-
+ ...ctBluetoothDialogPreferenceController.java |   3 +
+ ...itPerSampleDialogPreferenceController.java |   8 +-
+ ...ChannelModeDialogPreferenceController.java |   8 +-
+ ...luetoothCodecListPreferenceController.java |   3 +
+ .../BluetoothDevelopmentSettingsFragment.kt   |   3 +
+ ...toothLHDCAudioLatencyDialogPreference.java |  79 ++++
+ ...udioLatencyDialogPreferenceController.java | 144 +++++++
+ ...oothLHDCAudioLosslessDialogPreference.java |  79 ++++
+ ...dioLosslessDialogPreferenceController.java | 160 ++++++++
+ .../BluetoothLHDCQualityDialogPreference.java |  84 +++++
+ ...LHDCQualityDialogPreferenceController.java | 356 ++++++++++++++++++
+ .../BluetoothSampleRateDialogPreference.java  |  10 +
+ ...hSampleRateDialogPreferenceController.java |  35 +-
+ .../ColorModePreferenceController.java        |   3 +
+ .../display/ColorModePreferenceFragment.java  |  29 +-
+ ...luetoothDetailsProfilesControllerTest.java |  15 +-
+ .../ColorModePreferenceFragmentTest.java      |  21 ++
+ 27 files changed, 1312 insertions(+), 16 deletions(-)
+ create mode 100755 res/layout/bluetooth_lhdc_audio_latency_dialog.xml
+ create mode 100755 res/layout/bluetooth_lhdc_audio_lossless_dialog.xml
+ create mode 100755 res/layout/bluetooth_lhdc_audio_quality_dialog.xml
+ create mode 100755 src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLatencyDialogPreference.java
+ create mode 100755 src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLatencyDialogPreferenceController.java
+ create mode 100755 src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLosslessDialogPreference.java
+ create mode 100755 src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLosslessDialogPreferenceController.java
+ create mode 100755 src/com/android/settings/development/bluetooth/BluetoothLHDCQualityDialogPreference.java
+ create mode 100755 src/com/android/settings/development/bluetooth/BluetoothLHDCQualityDialogPreferenceController.java
+
+diff --git a/res/layout/bluetooth_audio_sample_rate_dialog.xml b/res/layout/bluetooth_audio_sample_rate_dialog.xml
+index 03bbe48bd9b..780d0bf313c 100644
+--- a/res/layout/bluetooth_audio_sample_rate_dialog.xml
++++ b/res/layout/bluetooth_audio_sample_rate_dialog.xml
+@@ -50,6 +50,16 @@
+             <include
+                 android:id="@+id/bluetooth_audio_sample_rate_960"
+                 layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <!-- Savitech LHDC - START -->
++            <include
++                android:id="@+id/bluetooth_audio_sample_rate_1764"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <include
++                android:id="@+id/bluetooth_audio_sample_rate_1920"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++            <!-- Savitech LHDC - END -->
+         </RadioGroup>
+ 
+         <include
+diff --git a/res/layout/bluetooth_lhdc_audio_latency_dialog.xml b/res/layout/bluetooth_lhdc_audio_latency_dialog.xml
+new file mode 100755
+index 00000000000..5b0ba1b3d92
+--- /dev/null
++++ b/res/layout/bluetooth_lhdc_audio_latency_dialog.xml
+@@ -0,0 +1,49 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2023 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++
++<ScrollView
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical"
++        android:padding="8dp">
++
++        <RadioGroup
++            android:id="@+id/bluetooth_lhdc_audio_latency_radio_group"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginStart="@dimen/developer_option_dialog_margin_start">
++
++            <include
++                android:id="@+id/bluetooth_lhdc_latency_off"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <include
++                android:id="@+id/bluetooth_lhdc_latency_on"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++        </RadioGroup>
++
++        <include
++            android:id="@+id/bluetooth_audio_codec_help_info"
++            layout="@layout/preference_widget_dialog_summary"/>
++
++    </LinearLayout>
++
++</ScrollView>
+diff --git a/res/layout/bluetooth_lhdc_audio_lossless_dialog.xml b/res/layout/bluetooth_lhdc_audio_lossless_dialog.xml
+new file mode 100755
+index 00000000000..aee819ca103
+--- /dev/null
++++ b/res/layout/bluetooth_lhdc_audio_lossless_dialog.xml
+@@ -0,0 +1,49 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2023 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++
++<ScrollView
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical"
++        android:padding="8dp">
++
++        <RadioGroup
++            android:id="@+id/bluetooth_lhdc_audio_lossless_radio_group"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginStart="@dimen/developer_option_dialog_margin_start">
++
++            <include
++                android:id="@+id/bluetooth_lhdc_lossless_off"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <include
++                android:id="@+id/bluetooth_lhdc_lossless_on"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++        </RadioGroup>
++
++        <include
++            android:id="@+id/bluetooth_audio_codec_help_info"
++            layout="@layout/preference_widget_dialog_summary"/>
++
++    </LinearLayout>
++
++</ScrollView>
+diff --git a/res/layout/bluetooth_lhdc_audio_quality_dialog.xml b/res/layout/bluetooth_lhdc_audio_quality_dialog.xml
+new file mode 100755
+index 00000000000..781fd887622
+--- /dev/null
++++ b/res/layout/bluetooth_lhdc_audio_quality_dialog.xml
+@@ -0,0 +1,91 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (C) 2019 The Android Open Source Project
++
++     Licensed under the Apache License, Version 2.0 (the "License");
++     you may not use this file except in compliance with the License.
++     You may obtain a copy of the License at
++
++          http://www.apache.org/licenses/LICENSE-2.0
++
++     Unless required by applicable law or agreed to in writing, software
++     distributed under the License is distributed on an "AS IS" BASIS,
++     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++     See the License for the specific language governing permissions and
++     limitations under the License.
++-->
++
++<ScrollView
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical"
++        android:padding="8dp">
++
++        <RadioGroup
++            android:id="@+id/bluetooth_lhdc_audio_quality_radio_group"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginStart="@dimen/developer_option_dialog_margin_start">
++
++            <!-- 64 kbps -->
++            <include
++                android:id="@+id/bluetooth_lhdc_audio_quality_low0"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <!-- 128 kbps -->
++            <include
++                android:id="@+id/bluetooth_lhdc_audio_quality_low1"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <!-- 192 kbps -->
++            <include
++                android:id="@+id/bluetooth_lhdc_audio_quality_low2"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <!-- 256 kbps -->
++            <include
++                android:id="@+id/bluetooth_lhdc_audio_quality_low3"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <!-- 320 kbps -->
++            <include
++                android:id="@+id/bluetooth_lhdc_audio_quality_low4"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <!-- 400 kbps -->
++            <include
++                android:id="@+id/bluetooth_lhdc_audio_quality_low"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <!-- 500 kbps -->
++            <include
++                android:id="@+id/bluetooth_lhdc_audio_quality_mid"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <!-- 900 kbps -->
++            <include
++                android:id="@+id/bluetooth_lhdc_audio_quality_high"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <!-- 1000 kbps -->
++            <include
++                android:id="@+id/bluetooth_lhdc_audio_quality_high1"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++
++            <!-- ABR -->
++            <include
++                android:id="@+id/bluetooth_lhdc_audio_quality_best_effort"
++                layout="@layout/preference_widget_dialog_radiobutton"/>
++        </RadioGroup>
++
++        <include
++            android:id="@+id/bluetooth_audio_codec_help_info"
++            layout="@layout/preference_widget_dialog_summary"/>
++
++    </LinearLayout>
++
++</ScrollView>
+diff --git a/res/xml/bluetooth_development_settings.xml b/res/xml/bluetooth_development_settings.xml
+index 7e700f2946d..e201a62421f 100644
+--- a/res/xml/bluetooth_development_settings.xml
++++ b/res/xml/bluetooth_development_settings.xml
+@@ -167,6 +167,33 @@
+             android:positiveButtonText=""
+             android:negativeButtonText="@string/dlg_ok"/>
+ 
++        <!-- Savitech LHDC - START -->
++        <com.android.settings.development.bluetooth.BluetoothLHDCQualityDialogPreference
++            android:key="bluetooth_select_a2dp_codec_lhdc_playback_quality"
++            android:title="@string/bluetooth_select_a2dp_codec_lhdc_playback_quality"
++            android:dialogTitle="@string/bluetooth_select_a2dp_codec_lhdc_playback_quality_dialog_title"
++            android:dialogLayout="@layout/bluetooth_lhdc_audio_quality_dialog"
++            android:positiveButtonText=""
++            android:negativeButtonText="@string/dlg_ok"/>
++
++        <com.android.settings.development.bluetooth.BluetoothLHDCAudioLatencyDialogPreference
++            android:key="bluetooth_enable_a2dp_codec_lhdc_latency"
++            android:title="@string/bluetooth_enable_a2dp_codec_lhdc_latency"
++            android:dialogTitle="@string/bluetooth_enable_a2dp_codec_lhdc_latency_dialog_titles"
++            android:dialogLayout="@layout/bluetooth_lhdc_audio_latency_dialog"
++            android:positiveButtonText=""
++            android:negativeButtonText="@string/dlg_ok"/>
++
++        <com.android.settings.development.bluetooth.BluetoothLHDCAudioLosslessDialogPreference
++            android:key="bluetooth_enable_a2dp_codec_lhdc_lossless"
++            android:title="@string/bluetooth_enable_a2dp_codec_lhdc_lossless"
++            android:dialogTitle="@string/bluetooth_enable_a2dp_codec_lhdc_lossless_dialog_titles"
++            android:dialogLayout="@layout/bluetooth_lhdc_audio_lossless_dialog"
++            android:positiveButtonText=""
++            android:negativeButtonText="@string/dlg_ok"/>
++
++        <!-- Savitech LHDC - END -->
++
+         <ListPreference
+             android:key="bluetooth_max_connected_audio_devices"
+             android:title="@string/bluetooth_max_connected_audio_devices_string"
+diff --git a/src/com/android/settings/biometrics/face/FaceFeatureProviderImpl.java b/src/com/android/settings/biometrics/face/FaceFeatureProviderImpl.java
+index 2403772ccba..7f42a205e91 100644
+--- a/src/com/android/settings/biometrics/face/FaceFeatureProviderImpl.java
++++ b/src/com/android/settings/biometrics/face/FaceFeatureProviderImpl.java
+@@ -91,6 +91,20 @@ public class FaceFeatureProviderImpl implements FaceFeatureProvider {
+ 
+     @Override
+     public int getMaxEnrollableCount(@NonNull Context context) {
++        if (mMaxEnrollableCount == -1) {
++            // The registered callback is delivered asynchronously, so the first
++            // query of the enrollment flow can arrive before it. Fall back to
++            // the synchronous cache the framework already holds.
++            final FaceManager faceManager = Utils.getFaceManagerOrNull(context);
++            if (faceManager != null) {
++                final List<FaceSensorPropertiesInternal> sensors =
++                        faceManager.getSensorPropertiesInternal();
++                if (sensors != null && !sensors.isEmpty()) {
++                    mMaxEnrollableCount = sensors.get(0).maxEnrollmentsPerUser;
++                    Log.d(TAG, "max enrollable count from cache: " + mMaxEnrollableCount);
++                }
++            }
++        }
+         if (mMaxEnrollableCount == -1) {
+             Log.e(TAG, "The max enrollable count is not yet initialized.");
+             return 0;
+diff --git a/src/com/android/settings/bluetooth/BluetoothDetailsProfilesController.java b/src/com/android/settings/bluetooth/BluetoothDetailsProfilesController.java
+index b6d25a12556..f6979146d32 100644
+--- a/src/com/android/settings/bluetooth/BluetoothDetailsProfilesController.java
++++ b/src/com/android/settings/bluetooth/BluetoothDetailsProfilesController.java
+@@ -199,7 +199,7 @@ public class BluetoothDetailsProfilesController extends BluetoothDetailsControll
+ 
+         if (profile instanceof LeAudioProfile) {
+             boolean showLeAudioToggle = mIsLeAudioToggleEnabled;
+-            if (mIsLeAudioOnlyDevice) {
++            if (mIsLeAudioOnlyDevice && profile.isEnabled(device)) {
+                 showLeAudioToggle = false;
+                 Log.d(
+                         TAG,
+diff --git a/src/com/android/settings/development/BluetoothA2dpConfigStore.java b/src/com/android/settings/development/BluetoothA2dpConfigStore.java
+index ec4ec5875dc..8975b3aad66 100644
+--- a/src/com/android/settings/development/BluetoothA2dpConfigStore.java
++++ b/src/com/android/settings/development/BluetoothA2dpConfigStore.java
+@@ -25,7 +25,6 @@ import androidx.annotation.Nullable;
+ public class BluetoothA2dpConfigStore {
+ 
+     // init default values
+-    private int mCodecTypeNative = BluetoothCodecConfig.SOURCE_CODEC_TYPE_INVALID;
+     @Nullable private BluetoothCodecType mCodecType = null;
+     private int mCodecPriority = BluetoothCodecConfig.CODEC_PRIORITY_DEFAULT;
+     private int mSampleRate = BluetoothCodecConfig.SAMPLE_RATE_NONE;
+@@ -60,18 +59,31 @@ public class BluetoothA2dpConfigStore {
+         mCodecSpecific1Value = codecSpecific1Value;
+     }
+ 
+-    public void setCodecSpecific2Value(int codecSpecific2Value) {
++    public void setCodecSpecific2Value(long codecSpecific2Value) {
+         mCodecSpecific2Value = codecSpecific2Value;
+     }
+ 
+-    public void setCodecSpecific3Value(int codecSpecific3Value) {
++    public void setCodecSpecific3Value(long codecSpecific3Value) {
+         mCodecSpecific3Value = codecSpecific3Value;
+     }
+ 
+-    public void setCodecSpecific4Value(int codecSpecific4Value) {
++    public void setCodecSpecific4Value(long codecSpecific4Value) {
+         mCodecSpecific4Value = codecSpecific4Value;
+     }
+ 
++    public long getCodecSpecific1Value() {
++        return mCodecSpecific1Value;
++    }
++    public long getCodecSpecific2Value() {
++        return mCodecSpecific2Value;
++    }
++    public long getCodecSpecific3Value() {
++        return mCodecSpecific3Value;
++    }
++    public long getCodecSpecific4Value() {
++        return mCodecSpecific4Value;
++    }
++
+     /** Create codec config utilizing {@link BluetoothCodecConfig.SourceCodecType} */
+     public BluetoothCodecConfig createCodecConfig() {
+         BluetoothCodecConfig.Builder builder = new BluetoothCodecConfig.Builder()
+diff --git a/src/com/android/settings/development/bluetooth/AbstractBluetoothDialogPreferenceController.java b/src/com/android/settings/development/bluetooth/AbstractBluetoothDialogPreferenceController.java
+index 632e7855944..223eca11905 100644
+--- a/src/com/android/settings/development/bluetooth/AbstractBluetoothDialogPreferenceController.java
++++ b/src/com/android/settings/development/bluetooth/AbstractBluetoothDialogPreferenceController.java
+@@ -116,6 +116,9 @@ public abstract class AbstractBluetoothDialogPreferenceController extends
+         mBluetoothA2dpConfigStore.setChannelMode(config.getChannelMode());
+         mBluetoothA2dpConfigStore.setCodecPriority(CODEC_PRIORITY_HIGHEST);
+         mBluetoothA2dpConfigStore.setCodecSpecific1Value(config.getCodecSpecific1());
++        mBluetoothA2dpConfigStore.setCodecSpecific2Value(config.getCodecSpecific2());
++        mBluetoothA2dpConfigStore.setCodecSpecific3Value(config.getCodecSpecific3());
++        mBluetoothA2dpConfigStore.setCodecSpecific4Value(config.getCodecSpecific4());
+     }
+ 
+     /**
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothBitPerSampleDialogPreferenceController.java b/src/com/android/settings/development/bluetooth/BluetoothBitPerSampleDialogPreferenceController.java
+index 5cd8af28ac6..078707e74f4 100644
+--- a/src/com/android/settings/development/bluetooth/BluetoothBitPerSampleDialogPreferenceController.java
++++ b/src/com/android/settings/development/bluetooth/BluetoothBitPerSampleDialogPreferenceController.java
+@@ -61,8 +61,12 @@ public class BluetoothBitPerSampleDialogPreferenceController extends
+             case 0:
+                 final BluetoothCodecConfig currentConfig = getCurrentCodecConfig();
+                 if (currentConfig != null) {
+-                    bitsPerSampleValue = getHighestBitsPerSample(getSelectableByCodecType(
+-                            currentConfig.getCodecType()));
++                   /* Savitech patch: pick default by native decision, not always get the Highest one */
++                   if (currentConfig.getCodecType() != BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3 &&
++                       currentConfig.getCodecType() != BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5) {
++                           bitsPerSampleValue = getHighestBitsPerSample(getSelectableByCodecType(
++                               currentConfig.getCodecType()));
++                   }
+                 }
+                 break;
+             case 1:
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothChannelModeDialogPreferenceController.java b/src/com/android/settings/development/bluetooth/BluetoothChannelModeDialogPreferenceController.java
+index d156abde6b4..d6ba430dbfb 100644
+--- a/src/com/android/settings/development/bluetooth/BluetoothChannelModeDialogPreferenceController.java
++++ b/src/com/android/settings/development/bluetooth/BluetoothChannelModeDialogPreferenceController.java
+@@ -61,8 +61,12 @@ public class BluetoothChannelModeDialogPreferenceController extends
+             case 0:
+                 final BluetoothCodecConfig currentConfig = getCurrentCodecConfig();
+                 if (currentConfig != null) {
+-                    channelModeValue = getHighestChannelMode(getSelectableByCodecType(
+-                            currentConfig.getCodecType()));
++                    /* Savitech patch: pick default by native decision, not always get the Highest one */
++                    if (currentConfig.getCodecType() != BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3 &&
++                        currentConfig.getCodecType() != BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5) {
++                            channelModeValue = getHighestChannelMode(getSelectableByCodecType(
++                                currentConfig.getCodecType()));
++                    }
+                 }
+                 break;
+             case 1:
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothCodecListPreferenceController.java b/src/com/android/settings/development/bluetooth/BluetoothCodecListPreferenceController.java
+index fe8338191d2..dd235d040f0 100644
+--- a/src/com/android/settings/development/bluetooth/BluetoothCodecListPreferenceController.java
++++ b/src/com/android/settings/development/bluetooth/BluetoothCodecListPreferenceController.java
+@@ -354,6 +354,9 @@ public class BluetoothCodecListPreferenceController extends AbstractBluetoothPre
+         mBluetoothA2dpConfigStore.setChannelMode(config.getChannelMode());
+         mBluetoothA2dpConfigStore.setCodecPriority(BluetoothCodecConfig.CODEC_PRIORITY_HIGHEST);
+         mBluetoothA2dpConfigStore.setCodecSpecific1Value(config.getCodecSpecific1());
++        mBluetoothA2dpConfigStore.setCodecSpecific2Value(config.getCodecSpecific2());
++        mBluetoothA2dpConfigStore.setCodecSpecific3Value(config.getCodecSpecific3());
++        mBluetoothA2dpConfigStore.setCodecSpecific4Value(config.getCodecSpecific4());
+     }
+ 
+     @VisibleForTesting
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothDevelopmentSettingsFragment.kt b/src/com/android/settings/development/bluetooth/BluetoothDevelopmentSettingsFragment.kt
+index 442bd24deb2..983dd0e545e 100644
+--- a/src/com/android/settings/development/bluetooth/BluetoothDevelopmentSettingsFragment.kt
++++ b/src/com/android/settings/development/bluetooth/BluetoothDevelopmentSettingsFragment.kt
+@@ -203,6 +203,9 @@ class BluetoothDevelopmentSettingsFragment :
+                     a2dpConfigStore,
+                 ),
+                 BluetoothQualityDialogPreferenceController(context, lifecycle, a2dpConfigStore),
++                BluetoothLHDCQualityDialogPreferenceController(context, lifecycle, a2dpConfigStore),
++                BluetoothLHDCAudioLatencyDialogPreferenceController(context, lifecycle, a2dpConfigStore),
++                BluetoothLHDCAudioLosslessDialogPreferenceController(context, lifecycle, a2dpConfigStore),
+                 BluetoothChannelModeDialogPreferenceController(context, lifecycle, a2dpConfigStore),
+                 BluetoothHDAudioPreferenceController(context, lifecycle, a2dpConfigStore, fragment),
+             )
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLatencyDialogPreference.java b/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLatencyDialogPreference.java
+new file mode 100755
+index 00000000000..8447c8d9d12
+--- /dev/null
++++ b/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLatencyDialogPreference.java
+@@ -0,0 +1,79 @@
++/*
++ * Copyright (C) 2023 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.development.bluetooth;
++
++import android.content.Context;
++import android.util.AttributeSet;
++import android.widget.RadioGroup;
++
++import com.android.settings.R;
++import android.util.Log;
++
++/**
++ * Dialog preference to set the Bluetooth A2DP config of LHDC quality
++ */
++public class BluetoothLHDCAudioLatencyDialogPreference extends BaseBluetoothDialogPreference implements
++        RadioGroup.OnCheckedChangeListener {
++
++    private static final String TAG = "BtLhdcLLPref";
++
++    public BluetoothLHDCAudioLatencyDialogPreference(Context context) {
++        super(context);
++        initialize(context);
++    }
++
++    public BluetoothLHDCAudioLatencyDialogPreference(Context context, AttributeSet attrs) {
++        super(context, attrs);
++        initialize(context);
++    }
++
++    public BluetoothLHDCAudioLatencyDialogPreference(Context context, AttributeSet attrs, int defStyleAttr) {
++        super(context, attrs, defStyleAttr);
++        initialize(context);
++    }
++
++    public BluetoothLHDCAudioLatencyDialogPreference(Context context, AttributeSet attrs, int defStyleAttr,
++                                            int defStyleRes) {
++        super(context, attrs, defStyleAttr, defStyleRes);
++        initialize(context);
++    }
++
++    @Override
++    protected int getRadioButtonGroupId() {
++        return R.id.bluetooth_lhdc_audio_latency_radio_group;
++    }
++
++    @Override
++    protected int getDefaultIndex() {
++        return 0; // OFF
++    }
++
++    private void initialize(Context context) {
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_latency_off);
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_latency_on);
++        String[] stringArray = context.getResources().getStringArray(
++                com.android.settingslib.R.array.bluetooth_enable_a2dp_codec_lhdc_latency_titles);
++        for (int i = 0; i < stringArray.length; i++) {
++            mRadioButtonStrings.add(stringArray[i]);
++        }
++        stringArray = context.getResources().getStringArray(
++                com.android.settingslib.R.array.bluetooth_enable_a2dp_codec_lhdc_latency_summaries);
++        for (int i = 0; i < stringArray.length; i++) {
++            mSummaryStrings.add(stringArray[i]);
++        }
++    }
++}
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLatencyDialogPreferenceController.java b/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLatencyDialogPreferenceController.java
+new file mode 100755
+index 00000000000..ab4336f735c
+--- /dev/null
++++ b/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLatencyDialogPreferenceController.java
+@@ -0,0 +1,144 @@
++/*
++ * Copyright (C) 2023 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.development.bluetooth;
++
++import android.bluetooth.BluetoothCodecConfig;
++import android.content.Context;
++import android.util.Log;
++
++import androidx.annotation.VisibleForTesting;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceScreen;
++
++import com.android.settings.development.BluetoothA2dpConfigStore;
++import com.android.settingslib.core.lifecycle.Lifecycle;
++
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ * Dialog preference controller to set the Bluetooth A2DP config of LHDC quality
++ */
++public class BluetoothLHDCAudioLatencyDialogPreferenceController extends
++        AbstractBluetoothDialogPreferenceController {
++    private static final String KEY = "bluetooth_enable_a2dp_codec_lhdc_latency";
++    private static final String TAG = "BtLhdcLowLatnecyCtr";
++    private static final int DEFAULT_MASK = 0xC000;
++    private static final int DEFAULT_TAG = 0x8000;
++    private static final int LHDC_LL_MODE = 0x1;
++    private static final int MAX_INDEX_NUM = 1;
++
++    public BluetoothLHDCAudioLatencyDialogPreferenceController(Context context, Lifecycle lifecycle,
++                                                      BluetoothA2dpConfigStore store) {
++        super(context, lifecycle, store);
++    }
++
++    @Override
++    public String getPreferenceKey() {
++        return KEY;
++    }
++
++
++    @Override
++    public void displayPreference(PreferenceScreen screen) {
++        super.displayPreference(screen);
++        ((BaseBluetoothDialogPreference) mPreference).setCallback(this);
++    }
++
++
++    @Override
++    protected void writeConfigurationValues(final int index) {
++        synchronized (mBluetoothA2dpConfigStore) {
++            long codecSpecific2Value = mBluetoothA2dpConfigStore.getCodecSpecific2Value();
++            codecSpecific2Value &= ~ DEFAULT_MASK;
++            codecSpecific2Value |= DEFAULT_TAG;
++            if (index != 0) {
++                codecSpecific2Value |= LHDC_LL_MODE;
++            } else {
++                codecSpecific2Value &= ~ LHDC_LL_MODE;
++            }
++            mBluetoothA2dpConfigStore.setCodecSpecific2Value(codecSpecific2Value);
++        }
++    }
++
++    @Override
++    protected int getCurrentIndexByConfig(BluetoothCodecConfig config) {
++        if (config == null) {
++            Log.e(TAG, "Unable to get current config index. Config is null.");
++            return getDefaultIndex();
++        }
++        int index = 0;
++        long codecSpecific2Value = config.getCodecSpecific2();
++        int codecType = config.getCodecType();
++        long featureTag = 0;
++        if (codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3 ||
++            codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5) {
++            featureTag = DEFAULT_TAG;
++        }
++        index = convertCfgToBtnIndex(featureTag, codecSpecific2Value);
++
++        // make a sync from current to storage while get
++        synchronized (mBluetoothA2dpConfigStore) {
++            mBluetoothA2dpConfigStore.setCodecSpecific2Value(codecSpecific2Value);
++        }
++        return index;
++    }
++
++    @Override
++    public List<Integer> getSelectableIndex() {
++        List<Integer> selectableIndex = new ArrayList<>();
++        for (int i = 0; i <= MAX_INDEX_NUM; i++) {
++            selectableIndex.add(i);
++        }
++        return selectableIndex;
++    }
++
++    @Override
++    public void updateState(Preference preference) {
++        super.updateState(preference);
++        final BluetoothCodecConfig currentConfig = getCurrentCodecConfig();
++        if (currentConfig != null &&
++           (currentConfig.getCodecType() == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3 ||
++            currentConfig.getCodecType() == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5)) {
++            preference.setEnabled(true);
++        } else {
++            preference.setEnabled(false);
++            //preference.setSummary("");
++        }
++    }
++
++    @Override
++    public void onHDAudioEnabled(boolean enabled) {
++        mPreference.setEnabled(false);
++    }
++
++    @VisibleForTesting
++    int convertCfgToBtnIndex(long tag, long index) {
++        int ret = 0;
++        long tmp = index & DEFAULT_MASK;
++        if (tmp == tag) {
++            if ((index & LHDC_LL_MODE) != 0) {
++                ret = 1;
++            } else {
++                ret = 0;
++            }
++        } else {
++            ret = getDefaultIndex();
++        }
++        return ret;
++    }
++}
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLosslessDialogPreference.java b/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLosslessDialogPreference.java
+new file mode 100755
+index 00000000000..4f7e2c097e3
+--- /dev/null
++++ b/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLosslessDialogPreference.java
+@@ -0,0 +1,79 @@
++/*
++ * Copyright (C) 2023 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.development.bluetooth;
++
++import android.content.Context;
++import android.util.AttributeSet;
++import android.widget.RadioGroup;
++
++import com.android.settings.R;
++import android.util.Log;
++
++/**
++ * Dialog preference to set the Bluetooth A2DP config of LHDC quality
++ */
++public class BluetoothLHDCAudioLosslessDialogPreference extends BaseBluetoothDialogPreference implements
++        RadioGroup.OnCheckedChangeListener {
++
++    private static final String TAG = "BtLhdcLLESSPref";
++
++    public BluetoothLHDCAudioLosslessDialogPreference(Context context) {
++        super(context);
++        initialize(context);
++    }
++
++    public BluetoothLHDCAudioLosslessDialogPreference(Context context, AttributeSet attrs) {
++        super(context, attrs);
++        initialize(context);
++    }
++
++    public BluetoothLHDCAudioLosslessDialogPreference(Context context, AttributeSet attrs, int defStyleAttr) {
++        super(context, attrs, defStyleAttr);
++        initialize(context);
++    }
++
++    public BluetoothLHDCAudioLosslessDialogPreference(Context context, AttributeSet attrs, int defStyleAttr,
++                                            int defStyleRes) {
++        super(context, attrs, defStyleAttr, defStyleRes);
++        initialize(context);
++    }
++
++    @Override
++    protected int getRadioButtonGroupId() {
++        return R.id.bluetooth_lhdc_audio_lossless_radio_group;
++    }
++
++    @Override
++    protected int getDefaultIndex() {
++        return 1; // ON
++    }
++
++    private void initialize(Context context) {
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_lossless_off);
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_lossless_on);
++        String[] stringArray = context.getResources().getStringArray(
++                com.android.settingslib.R.array.bluetooth_enable_a2dp_codec_lhdc_lossless_titles);
++        for (int i = 0; i < stringArray.length; i++) {
++            mRadioButtonStrings.add(stringArray[i]);
++        }
++        stringArray = context.getResources().getStringArray(
++                com.android.settingslib.R.array.bluetooth_enable_a2dp_codec_lhdc_lossless_summaries);
++        for (int i = 0; i < stringArray.length; i++) {
++            mSummaryStrings.add(stringArray[i]);
++        }
++    }
++}
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLosslessDialogPreferenceController.java b/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLosslessDialogPreferenceController.java
+new file mode 100755
+index 00000000000..15cca74b0b2
+--- /dev/null
++++ b/src/com/android/settings/development/bluetooth/BluetoothLHDCAudioLosslessDialogPreferenceController.java
+@@ -0,0 +1,160 @@
++/*
++ * Copyright (C) 2023 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.development.bluetooth;
++
++import android.bluetooth.BluetoothCodecConfig;
++import android.content.Context;
++import android.util.Log;
++
++import android.annotation.Nullable;
++import android.bluetooth.BluetoothCodecType;
++import androidx.annotation.VisibleForTesting;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceScreen;
++
++import com.android.settings.development.BluetoothA2dpConfigStore;
++import com.android.settingslib.core.lifecycle.Lifecycle;
++
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ * Dialog preference controller to set the Bluetooth A2DP config of LHDC quality
++ */
++public class BluetoothLHDCAudioLosslessDialogPreferenceController extends
++        AbstractBluetoothDialogPreferenceController {
++    private static final String KEY = "bluetooth_enable_a2dp_codec_lhdc_lossless";
++    private static final String TAG = "BtLhdcLosslessCtr";
++    private static final long LHDC_FEATURE_MASK = 0xFF000000;
++    private static final long LHDCV3_FEATURE_TAG = 0x4C000000;
++    private static final long LHDCV5_FEATURE_TAG = 0x5C000000;
++    private static final long LHDC_LOSSLESS_FEATURE = 0x80;
++    private static final int MAX_INDEX_NUM = 1;
++
++    public BluetoothLHDCAudioLosslessDialogPreferenceController(Context context, Lifecycle lifecycle,
++                                                      BluetoothA2dpConfigStore store) {
++        super(context, lifecycle, store);
++    }
++
++    @Override
++    public String getPreferenceKey() {
++        return KEY;
++    }
++
++
++    @Override
++    public void displayPreference(PreferenceScreen screen) {
++        super.displayPreference(screen);
++        ((BaseBluetoothDialogPreference) mPreference).setCallback(this);
++    }
++
++
++    @Override
++    protected void writeConfigurationValues(final int index) {
++        synchronized (mBluetoothA2dpConfigStore) {
++            long codecSpecific3Value = mBluetoothA2dpConfigStore.getCodecSpecific3Value();
++            final BluetoothCodecConfig currentConfig = getCurrentCodecConfig();
++            if (currentConfig != null) {
++                int codecType = currentConfig.getCodecType();
++
++                if (codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3) {
++                    codecSpecific3Value &= ~ LHDC_FEATURE_MASK;
++                    codecSpecific3Value |= LHDCV3_FEATURE_TAG;
++                } else if (codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5) {
++                    codecSpecific3Value &= ~ LHDC_FEATURE_MASK;
++                    codecSpecific3Value |= LHDCV5_FEATURE_TAG;
++                }
++
++                if (index != 0) {
++                    codecSpecific3Value |= LHDC_LOSSLESS_FEATURE;
++                } else {
++                    codecSpecific3Value &= ~LHDC_LOSSLESS_FEATURE;
++                }
++                mBluetoothA2dpConfigStore.setCodecSpecific3Value(codecSpecific3Value);
++            }
++        }
++    }
++
++    @Override
++    protected int getCurrentIndexByConfig(BluetoothCodecConfig config) {
++        if (config == null) {
++            Log.e(TAG, "Unable to get current config index. Config is null.");
++            return getDefaultIndex();
++        }
++        int index = 0;
++        long codecSpecific3Value = config.getCodecSpecific3();
++        int codecType = config.getCodecType();
++        long featureTag = 0;
++        if (codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3) {
++            featureTag = LHDCV3_FEATURE_TAG;
++        } else if (codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5) {
++            featureTag = LHDCV5_FEATURE_TAG;
++        }
++        index = convertCfgToBtnIndex(featureTag, codecSpecific3Value);
++
++        // make a sync from current to storage while get
++        synchronized (mBluetoothA2dpConfigStore) {
++            mBluetoothA2dpConfigStore.setCodecSpecific3Value(codecSpecific3Value);
++        }
++        return index;
++    }
++
++    @Override
++    public List<Integer> getSelectableIndex() {
++        List<Integer> selectableIndex = new ArrayList<>();
++        for (int i = 0; i <= MAX_INDEX_NUM; i++) {
++            selectableIndex.add(i);
++        }
++        return selectableIndex;
++    }
++
++    @Override
++    public void updateState(Preference preference) {
++        super.updateState(preference);
++        final BluetoothCodecConfig currentConfig = getCurrentCodecConfig();
++        synchronized (mBluetoothA2dpConfigStore) {
++            if (currentConfig != null &&
++               (currentConfig.getCodecType() == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5)) {
++                preference.setEnabled(true);
++            } else {
++                preference.setEnabled(false);
++                //preference.setSummary("");
++            }
++        }
++    }
++
++    @Override
++    public void onHDAudioEnabled(boolean enabled) {
++        mPreference.setEnabled(false);
++    }
++
++    @VisibleForTesting
++    int convertCfgToBtnIndex(long tag, long index) {
++        int ret = 0;
++        long tmp = index & LHDC_FEATURE_MASK;
++        if (tmp == tag) {
++            if ((index & LHDC_LOSSLESS_FEATURE) != 0) {
++                ret = 1;
++            } else {
++                ret = 0;
++            }
++        } else {
++            ret = getDefaultIndex();
++        }
++        return ret;
++    }
++}
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothLHDCQualityDialogPreference.java b/src/com/android/settings/development/bluetooth/BluetoothLHDCQualityDialogPreference.java
+new file mode 100755
+index 00000000000..27b0225f9e5
+--- /dev/null
++++ b/src/com/android/settings/development/bluetooth/BluetoothLHDCQualityDialogPreference.java
+@@ -0,0 +1,84 @@
++/*
++ * Copyright (C) 2019 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.development.bluetooth;
++
++import android.content.Context;
++import android.util.AttributeSet;
++import android.widget.RadioGroup;
++
++import com.android.settings.R;
++
++/**
++ * Dialog preference to set the Bluetooth A2DP config of LHDC quality
++ */
++public class BluetoothLHDCQualityDialogPreference extends BaseBluetoothDialogPreference implements
++        RadioGroup.OnCheckedChangeListener {
++
++    public BluetoothLHDCQualityDialogPreference(Context context) {
++        super(context);
++        initialize(context);
++    }
++
++    public BluetoothLHDCQualityDialogPreference(Context context, AttributeSet attrs) {
++        super(context, attrs);
++        initialize(context);
++    }
++
++    public BluetoothLHDCQualityDialogPreference(Context context, AttributeSet attrs, int defStyleAttr) {
++        super(context, attrs, defStyleAttr);
++        initialize(context);
++    }
++
++    public BluetoothLHDCQualityDialogPreference(Context context, AttributeSet attrs, int defStyleAttr,
++                                            int defStyleRes) {
++        super(context, attrs, defStyleAttr, defStyleRes);
++        initialize(context);
++    }
++
++    @Override
++    protected int getRadioButtonGroupId() {
++        return R.id.bluetooth_lhdc_audio_quality_radio_group;
++    }
++
++    @Override
++    protected int getDefaultIndex() {
++        return 9; // Best Effort
++    }
++
++    private void initialize(Context context) {
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_audio_quality_low0);  //index 0
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_audio_quality_low1);
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_audio_quality_low2);
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_audio_quality_low3);
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_audio_quality_low4);
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_audio_quality_low);
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_audio_quality_mid);
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_audio_quality_high);
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_audio_quality_high1);
++        mRadioButtonIds.add(R.id.bluetooth_lhdc_audio_quality_best_effort);
++        String[] stringArray = context.getResources().getStringArray(
++                com.android.settingslib.R.array.bluetooth_a2dp_codec_lhdc_playback_quality_titles);
++        for (int i = 0; i < stringArray.length; i++) {
++            mRadioButtonStrings.add(stringArray[i]);
++        }
++        stringArray = context.getResources().getStringArray(
++                com.android.settingslib.R.array.bluetooth_a2dp_codec_lhdc_playback_quality_summaries);
++        for (int i = 0; i < stringArray.length; i++) {
++            mSummaryStrings.add(stringArray[i]);
++        }
++    }
++}
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothLHDCQualityDialogPreferenceController.java b/src/com/android/settings/development/bluetooth/BluetoothLHDCQualityDialogPreferenceController.java
+new file mode 100755
+index 00000000000..693d97ccf1e
+--- /dev/null
++++ b/src/com/android/settings/development/bluetooth/BluetoothLHDCQualityDialogPreferenceController.java
+@@ -0,0 +1,356 @@
++/*
++ * Copyright (C) 2019 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.development.bluetooth;
++
++import android.annotation.Nullable;
++import android.bluetooth.BluetoothCodecType;
++import android.bluetooth.BluetoothCodecConfig;
++import android.content.Context;
++import android.util.Log;
++
++import androidx.annotation.VisibleForTesting;
++import androidx.preference.Preference;
++import androidx.preference.PreferenceScreen;
++
++import com.android.settings.development.BluetoothA2dpConfigStore;
++import com.android.settingslib.core.lifecycle.Lifecycle;
++
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ * Dialog preference controller to set the Bluetooth A2DP config of LHDC quality
++ */
++public class BluetoothLHDCQualityDialogPreferenceController extends
++        AbstractBluetoothDialogPreferenceController {
++
++    // In standard, low0(64 kbps) is available
++    private static final int index_adjust_offset = 0;
++    // In case of low0 removed, shift the rest indices
++    //private static final int index_adjust_offset = 1;
++    //private int codecType = 0;
++    private static final String KEY = "bluetooth_select_a2dp_codec_lhdc_playback_quality";
++    private static final String TAG = "BtLhdcAudioQualityCtr";
++    private static final int DEFAULT_MASK = 0xC000;
++    private static final int DEFAULT_TAG = 0x8000;
++    private static final int VALUE_MASK = 0xFF;
++    //DEFAULT_MAX_INDEX: sync with BluetoothLHDCQualityDialogPreference.java::getDefaultIndex()
++    private static final int DEFAULT_MAX_INDEX = (9 - index_adjust_offset);
++    private static final int INDEX_ABR = DEFAULT_MAX_INDEX;
++    private static final int INDEX_HIGH1 = (8 - index_adjust_offset);  //1000kbps
++    private static final int INDEX_HIGH = (7 - index_adjust_offset);   //900kbps
++    private static final int INDEX_MID = (6 - index_adjust_offset);    //500kbps
++    private static final int INDEX_LOW = (5 - index_adjust_offset);    //400kbps
++    private static final int INDEX_LOW4 = (4 - index_adjust_offset);   //320kbps
++    private static final int INDEX_LOW3 = (3 - index_adjust_offset);   //256kbps
++    private static final int INDEX_LOW2 = (2 - index_adjust_offset);   //192kbps
++    private static final int INDEX_LOW1 = (1 - index_adjust_offset);   //128(V3/V4), 160(V5)kbps
++    private static final int INDEX_LOW0 = (0 - index_adjust_offset);   //64kbps
++
++    private static final int MAX_BITRATE_MASK = 0xF00;
++    private static final int MIN_BITRATE_MASK = 0xF0000;
++    private static final int LHDCV3_CAP_V4_LLAC_MASK = 0xF00000;
++
++    private static final int LHDCV3_MAX_BITRATE_INX_MID = 0x100;    //400kbps
++    private static final int LHDCV3_MAX_BITRATE_INX_LOW = 0x200;    //500kbps
++    private static final int LHDCV3_MAX_BITRATE_INX_HIGH = 0x000;   //900kbps
++
++    private static final int LHDCV3_MIN_BITRATE_ON = 0x10000;
++
++    private static final int LHDCV3_CAP_V4_LLAC = 0x300000;
++    private static final int LHDCV3_CAP_V4_ONLY = 0x200000;
++    private static final int LHDCV3_CAP_LLAC_ONLY = 0x100000;
++    private static final int LHDCV3_CAP_V3_ONLY = 0x000000;
++
++    private static final int LHDCV5_MAX_BITRATE_INX_HIGH = 0x300;
++    private static final int LHDCV5_MAX_BITRATE_INX_MID  = 0x200;
++    private static final int LHDCV5_MAX_BITRATE_INX_LOW  = 0x100;
++
++    private static final int LHDCV5_MIN_BITRATE_INX_LOW  = 0xC0000;
++    private static final int LHDCV5_MIN_BITRATE_INX_LOW3 = 0x80000;
++    private static final int LHDCV5_MIN_BITRATE_INX_LOW1 = 0x40000;
++
++    public BluetoothLHDCQualityDialogPreferenceController(Context context, Lifecycle lifecycle,
++                                                      BluetoothA2dpConfigStore store) {
++        super(context, lifecycle, store);
++    }
++
++    @Override
++    public String getPreferenceKey() {
++        return KEY;
++    }
++
++    @Override
++    public void displayPreference(PreferenceScreen screen) {
++        super.displayPreference(screen);
++        ((BaseBluetoothDialogPreference) mPreference).setCallback(this);
++    }
++
++    @Override
++    protected void writeConfigurationValues(final int index) {
++        synchronized (mBluetoothA2dpConfigStore) {
++            long codecSpecific1Value = mBluetoothA2dpConfigStore.getCodecSpecific1Value();
++
++            final BluetoothCodecConfig currentConfig = getCurrentCodecConfig();
++
++            // LHDCV3/V5 selectable items are filtered by product rules
++            if (currentConfig != null) {
++                int codecType = currentConfig.getCodecType();
++
++                if (codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3 ||
++                    codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5) {
++                    codecSpecific1Value &= ~ DEFAULT_MASK;
++                    codecSpecific1Value &= ~ VALUE_MASK;
++                    codecSpecific1Value |= DEFAULT_TAG;
++                    if (index <= DEFAULT_MAX_INDEX) {
++                        codecSpecific1Value |= (index + index_adjust_offset);
++                    } else {
++                        codecSpecific1Value |= DEFAULT_MAX_INDEX;
++                    }
++                    mBluetoothA2dpConfigStore.setCodecSpecific1Value(codecSpecific1Value);
++                }
++            }
++        }
++    }
++
++    @Override
++    protected int getCurrentIndexByConfig(BluetoothCodecConfig config) {
++        if (config == null) {
++            Log.e(TAG, "Unable to get current config index. Config is null.");
++            return getDefaultIndex();
++        }
++        int index = 0;
++        long codecSpecific1Value = config.getCodecSpecific1();
++        int codecType = config.getCodecType();
++        long featureTag = 0;
++        if (codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3 ||
++            codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5) {
++            featureTag = DEFAULT_TAG;
++        }
++        index = convertCfgToBtnIndex(featureTag, codecSpecific1Value);
++
++        // make a sync from current to storage while get
++        synchronized (mBluetoothA2dpConfigStore) {
++            mBluetoothA2dpConfigStore.setCodecSpecific1Value(codecSpecific1Value);
++        }
++        return index;
++    }
++
++    @Override
++    public List<Integer> getSelectableIndex() {
++        List<Integer> selectableIndex = new ArrayList<>();
++        final BluetoothCodecConfig currentConfig = getCurrentCodecConfig();
++
++        // LHDCV3/V5 selectable items are filtered by product rules
++        if (currentConfig != null) {
++            int codecType = currentConfig.getCodecType();
++            long codecSpecific1Value = currentConfig.getCodecSpecific1();
++            int sampleRateValue = currentConfig.getSampleRate();
++
++            for (int i = 0; i <= DEFAULT_MAX_INDEX; i++) {
++                // LHDCV3/V4:
++                if (codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3) {
++                    // LHDCV3/V4 does not support 1000kbps
++                    if (i == INDEX_HIGH1) {
++                        continue;
++                    }
++
++                    // UI policy 1: filter bitrate index by LHDCV3/V4 capabilities: V4 and LLAC
++                    // cap: V4+LLAC
++                    if ((codecSpecific1Value & LHDCV3_CAP_V4_LLAC_MASK) == LHDCV3_CAP_V4_LLAC) {
++                        // min birate ON: not allow 64kbps
++                        if ((codecSpecific1Value & MIN_BITRATE_MASK) == LHDCV3_MIN_BITRATE_ON) {
++                            if (INDEX_LOW0 ==0 && i == INDEX_LOW0) {
++                                continue;
++                            }
++                        }
++                        if (sampleRateValue == BluetoothCodecConfig.SAMPLE_RATE_96000) {
++                            if ((codecSpecific1Value & MIN_BITRATE_MASK) == LHDCV3_MIN_BITRATE_ON) {
++                                // min birate ON: at least available from MID but no ABR
++                                if (i < INDEX_MID || i == INDEX_ABR) {
++                                    continue;
++                                }
++                            } else {
++                                // min birate OFF: at least available from LOW but no ABR
++                                if (i < INDEX_LOW || i == INDEX_ABR) {
++                                    continue;
++                                }
++                            }
++                        }
++                    }
++                    // cap: V4
++                    if ((codecSpecific1Value & LHDCV3_CAP_V4_LLAC_MASK) == LHDCV3_CAP_V4_ONLY) {
++                        if (sampleRateValue == BluetoothCodecConfig.SAMPLE_RATE_96000) {
++                            if ((codecSpecific1Value & MIN_BITRATE_MASK) == LHDCV3_MIN_BITRATE_ON) {
++                                // min birate ON: at least available from MID but no ABR
++                                if (i < INDEX_MID || i == INDEX_ABR) {
++                                    continue;
++                                }
++                            } else {
++                                // min birate OFF: at least available from LOW but no ABR
++                                if (i < INDEX_LOW || i == INDEX_ABR) {
++                                    continue;
++                                }
++                            }
++                        } else {
++                            if ((codecSpecific1Value & MIN_BITRATE_MASK) == LHDCV3_MIN_BITRATE_ON) {
++                                // min birate ON: at least available from LOW4
++                                if (i < INDEX_LOW4) {
++                                    continue;
++                                }
++                            }
++                        }
++                        // min bitrate OFF: at least available from LOW1
++                        if (i < INDEX_LOW1) {
++                            continue;
++                        }
++                    }
++                    // cap: LLAC
++                    if ((codecSpecific1Value & LHDCV3_CAP_V4_LLAC_MASK) == LHDCV3_CAP_LLAC_ONLY) {
++                        // min birate ON: not allow 64kbps
++                        if ((codecSpecific1Value & MIN_BITRATE_MASK) == LHDCV3_MIN_BITRATE_ON) {
++                            if (INDEX_LOW0 ==0 && i == INDEX_LOW0) {
++                                continue;
++                            }
++                        }
++                        // at most available to LOW but include ABR
++                        if (i > INDEX_LOW && i != INDEX_ABR) {
++                            continue;
++                        }
++                    }
++                    // cap: none(V3 only)
++                    if ((codecSpecific1Value & LHDCV3_CAP_V4_LLAC_MASK) == LHDCV3_CAP_V3_ONLY) {
++                        if (sampleRateValue == BluetoothCodecConfig.SAMPLE_RATE_96000) {
++                            if ((codecSpecific1Value & MIN_BITRATE_MASK) == LHDCV3_MIN_BITRATE_ON) {
++                                // min birate ON: at least available from LOW
++                                if (i < INDEX_LOW) {
++                                    continue;
++                                }
++                            }
++                        } else {
++                            if ((codecSpecific1Value & MIN_BITRATE_MASK) == LHDCV3_MIN_BITRATE_ON) {
++                                // min birate ON: at least available from LOW4
++                                if (i < INDEX_LOW4) {
++                                    continue;
++                                }
++                            }
++                        }
++                        // min bitrate OFF: at least available from LOW1
++                        if (i < INDEX_LOW1) {
++                            continue;
++                        }
++                    }
++
++                    // UI policy 2: filter bitrate index by max bitrate
++                    if (((codecSpecific1Value & MAX_BITRATE_MASK) == LHDCV3_MAX_BITRATE_INX_LOW) &&
++                        (i > INDEX_LOW && i < DEFAULT_MAX_INDEX)) {
++                        continue;
++                    }
++                    if (((codecSpecific1Value & MAX_BITRATE_MASK) == LHDCV3_MAX_BITRATE_INX_MID) &&
++                        (i > INDEX_MID && i < DEFAULT_MAX_INDEX)) {
++                        continue;
++                    }
++                }
++
++                // LHDCV5:
++                if (codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5) {
++                    // UI policy 1: filter bitrate index according to max/min bitrate
++                    // According to peer max bitrate
++                    if (((codecSpecific1Value & MAX_BITRATE_MASK) == LHDCV5_MAX_BITRATE_INX_LOW) &&
++                        (i > INDEX_LOW && i < DEFAULT_MAX_INDEX)) {
++                        continue;
++                    }
++                    if (((codecSpecific1Value & MAX_BITRATE_MASK) == LHDCV5_MAX_BITRATE_INX_MID) &&
++                        (i > INDEX_MID && i < DEFAULT_MAX_INDEX)) {
++                        continue;
++                    }
++                    if (((codecSpecific1Value & MAX_BITRATE_MASK) == LHDCV5_MAX_BITRATE_INX_HIGH) &&
++                        (i > INDEX_HIGH && i < DEFAULT_MAX_INDEX)) {
++                        continue;
++                    }
++
++                    // According to peer min bitrate
++                    if (((codecSpecific1Value & MIN_BITRATE_MASK) == LHDCV5_MIN_BITRATE_INX_LOW) &&
++                        (i < INDEX_LOW)) {
++                        continue;
++                    }
++                    if (((codecSpecific1Value & MIN_BITRATE_MASK) == LHDCV5_MIN_BITRATE_INX_LOW3) &&
++                        (i < INDEX_LOW3)) {
++                        continue;
++                    }
++                    if (((codecSpecific1Value & MIN_BITRATE_MASK) == LHDCV5_MIN_BITRATE_INX_LOW1) &&
++                        (i < INDEX_LOW1)) {
++                        continue;
++                    }
++
++                    // UI rule 2: filter bitrate index according to sample rate
++                    if (sampleRateValue == BluetoothCodecConfig.SAMPLE_RATE_96000 ||
++                        sampleRateValue == BluetoothCodecConfig.SAMPLE_RATE_192000) {
++                        if (i < INDEX_LOW3) {
++                            continue;
++                        }
++                    }
++                    if (sampleRateValue == BluetoothCodecConfig.SAMPLE_RATE_44100 ||
++                        sampleRateValue == BluetoothCodecConfig.SAMPLE_RATE_48000) {
++                        if (i > INDEX_HIGH && i < DEFAULT_MAX_INDEX) {
++                            continue;
++                        }
++                    }
++                }
++                selectableIndex.add(i);
++            }
++        }
++        return selectableIndex;
++    }
++
++    @Override
++    public void updateState(Preference preference) {
++        super.updateState(preference);
++        // Enable this preference menu when current codec type is LHDC V3/V5. For other cases, disable it.
++        final BluetoothCodecConfig currentConfig = getCurrentCodecConfig();
++        if (currentConfig != null &&
++           (currentConfig.getCodecType() == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3 ||
++            currentConfig.getCodecType() == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5)) {
++            preference.setEnabled(true);
++        } else {
++            preference.setEnabled(false);
++            //preference.setSummary("");
++        }
++    }
++
++    @Override
++    public void onHDAudioEnabled(boolean enabled) {
++        mPreference.setEnabled(false);
++    }
++
++    @VisibleForTesting
++    int convertCfgToBtnIndex(long tag, long index) {
++        int ret = 0;
++        long tmp = index & DEFAULT_MASK;
++        if (tmp == tag) {
++            index &= VALUE_MASK;
++        } else {
++            index = getDefaultIndex();
++        }
++        ret = (int)(index - index_adjust_offset);
++        if(ret < 0)
++        {
++            ret = 0;
++        }
++        return ret;
++    }
++}
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothSampleRateDialogPreference.java b/src/com/android/settings/development/bluetooth/BluetoothSampleRateDialogPreference.java
+index 71eda79003e..f128b119a66 100644
+--- a/src/com/android/settings/development/bluetooth/BluetoothSampleRateDialogPreference.java
++++ b/src/com/android/settings/development/bluetooth/BluetoothSampleRateDialogPreference.java
+@@ -61,15 +61,25 @@ public class BluetoothSampleRateDialogPreference extends BaseBluetoothDialogPref
+         mRadioButtonIds.add(R.id.bluetooth_audio_sample_rate_480);
+         mRadioButtonIds.add(R.id.bluetooth_audio_sample_rate_882);
+         mRadioButtonIds.add(R.id.bluetooth_audio_sample_rate_960);
++        mRadioButtonIds.add(R.id.bluetooth_audio_sample_rate_1764);
++        mRadioButtonIds.add(R.id.bluetooth_audio_sample_rate_1920);
+         String[] stringArray = context.getResources().getStringArray(
+                 com.android.settingslib.R.array.bluetooth_a2dp_codec_sample_rate_titles);
+         for (int i = 0; i < stringArray.length; i++) {
+             mRadioButtonStrings.add(stringArray[i]);
+         }
++        if (mRadioButtonStrings.size() != mRadioButtonIds.size()) {
++            mRadioButtonStrings.add("176.4 kHz");
++            mRadioButtonStrings.add("192.0 kHz");
++        }
+         stringArray = context.getResources().getStringArray(
+                 com.android.settingslib.R.array.bluetooth_a2dp_codec_sample_rate_summaries);
+         for (int i = 0; i < stringArray.length; i++) {
+             mSummaryStrings.add(stringArray[i]);
+         }
++        if (mSummaryStrings.size() != mRadioButtonIds.size()) {
++            mSummaryStrings.add("176.4 kHz");
++            mSummaryStrings.add("192.0 kHz");
++        }
+     }
+ }
+diff --git a/src/com/android/settings/development/bluetooth/BluetoothSampleRateDialogPreferenceController.java b/src/com/android/settings/development/bluetooth/BluetoothSampleRateDialogPreferenceController.java
+index 9e4b99ef88c..05c0be8a3cb 100644
+--- a/src/com/android/settings/development/bluetooth/BluetoothSampleRateDialogPreferenceController.java
++++ b/src/com/android/settings/development/bluetooth/BluetoothSampleRateDialogPreferenceController.java
+@@ -38,6 +38,10 @@ public class BluetoothSampleRateDialogPreferenceController extends
+     private static final String KEY = "bluetooth_sample_rate_settings";
+     private static final String TAG = "BtSampleRateCtr";
+ 
++    // LHDCV3/V4
++    private static final int LHDCV3_CAP_V4_LLAC_MASK = 0xF00000;
++    private static final int LHDCV3_CAP_LLAC_ONLY = 0x100000;
++
+     public BluetoothSampleRateDialogPreferenceController(Context context, Lifecycle lifecycle,
+                                                          BluetoothA2dpConfigStore store) {
+         super(context, lifecycle, store);
+@@ -61,8 +65,12 @@ public class BluetoothSampleRateDialogPreferenceController extends
+             case 0:
+                 final BluetoothCodecConfig currentConfig = getCurrentCodecConfig();
+                 if (currentConfig != null) {
+-                    sampleRateValue = getHighestSampleRate(getSelectableByCodecType(
+-                            currentConfig.getCodecType()));
++                    /* Savitech LHDC patch: use default by LHDC native when selecting system default */
++                    if (currentConfig.getCodecType() != BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3 &&
++                        currentConfig.getCodecType() != BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV5) {
++                            sampleRateValue = getHighestSampleRate(getSelectableByCodecType(
++                                currentConfig.getCodecType()));
++                    }
+                 }
+                 break;
+             case 1:
+@@ -77,6 +85,12 @@ public class BluetoothSampleRateDialogPreferenceController extends
+             case 4:
+                 sampleRateValue = BluetoothCodecConfig.SAMPLE_RATE_96000;
+                 break;
++            case 5:
++                sampleRateValue = BluetoothCodecConfig.SAMPLE_RATE_176400;
++                break;
++            case 6:
++                sampleRateValue = BluetoothCodecConfig.SAMPLE_RATE_192000;
++                break;
+             default:
+                 break;
+         }
+@@ -99,8 +113,19 @@ public class BluetoothSampleRateDialogPreferenceController extends
+         if (currentConfig != null) {
+             final int configs =
+                     getSelectableByCodecType(currentConfig.getCodecType()).getSampleRate();
++            int codecType = currentConfig.getCodecType();
++            long codecSpecific1Value = currentConfig.getCodecSpecific1();
+             for (int sampleRate : SAMPLE_RATES) {
+                 if ((configs & sampleRate) != 0) {
++                    // (UI optional) LHDCV3/V4: LLAC-only does not support 96KHz
++                    if (codecType == BluetoothCodecConfig.SOURCE_CODEC_TYPE_LHDCV3) {
++                        if ((codecSpecific1Value & LHDCV3_CAP_V4_LLAC_MASK) == LHDCV3_CAP_LLAC_ONLY) {
++                            if (sampleRate == BluetoothCodecConfig.SAMPLE_RATE_96000 ||
++                                sampleRate == BluetoothCodecConfig.SAMPLE_RATE_192000) {
++                                continue;
++                            }
++                        }
++                    }
+                     selectableIndex.add(convertCfgToBtnIndex(sampleRate));
+                 }
+             }
+@@ -124,6 +149,12 @@ public class BluetoothSampleRateDialogPreferenceController extends
+             case BluetoothCodecConfig.SAMPLE_RATE_96000:
+                 index = 4;
+                 break;
++            case BluetoothCodecConfig.SAMPLE_RATE_176400:
++                index = 5;
++                break;
++            case BluetoothCodecConfig.SAMPLE_RATE_192000:
++                index = 6;
++                break;
+             default:
+                 Log.e(TAG, "Unsupported config:" + config);
+                 break;
+diff --git a/tests/robotests/src/com/android/settings/bluetooth/BluetoothDetailsProfilesControllerTest.java b/tests/robotests/src/com/android/settings/bluetooth/BluetoothDetailsProfilesControllerTest.java
+index 9ac47e2966c..d7f062b4b7e 100644
+--- a/tests/robotests/src/com/android/settings/bluetooth/BluetoothDetailsProfilesControllerTest.java
++++ b/tests/robotests/src/com/android/settings/bluetooth/BluetoothDetailsProfilesControllerTest.java
+@@ -637,9 +637,9 @@ public class BluetoothDetailsProfilesControllerTest extends BluetoothDetailsCont
+     }
+ 
+     @Test
+-    public void leAudioOnlyDevice_hideLeAudioToggle() {
++    public void leAudioOnlyDevice_hideLeAudioToggleWhenEnabled() {
+         setupDevice(makeDefaultDeviceConfig());
+-        addLeAudioProfileToDevice(false);
++        addLeAudioProfileToDevice(true);
+ 
+         showScreen(mController);
+ 
+@@ -701,6 +701,17 @@ public class BluetoothDetailsProfilesControllerTest extends BluetoothDetailsCont
+         assertThat(leAudioPref.isVisible()).isFalse();
+     }
+ 
++    @Test
++    public void leAudioOnlyDevice_showLeAudioToggleWhenDisabled() {
++        setupDevice(makeDefaultDeviceConfig());
++        addLeAudioProfileToDevice(false);
++
++        showScreen(mController);
++
++        List<SwitchPreferenceCompat> switches = getProfileSwitches(false);
++        assertThat(switches.get(0).isVisible()).isTrue();
++    }
++
+     @Test
+     public void ashaHearingAid_hideAshaToggle() {
+         setupDevice(makeDefaultDeviceConfig());
+
+-- 
+2.53.0
+
+
+From 0820511d18c9c978042f72547196c5c4797968f2 Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Thu, 19 Nov 2026 11:35:48 +0800
+Subject: [PATCH 2/2] Settings: allow twilight schedule to start without a
+ cached fix
+
+On Rothko 1795050579 after recovery data wipe, API-first Settings displays the pending-location dialog but rejects auto mode when the fused cache is empty. UiModeManager therefore cannot register TwilightService to obtain location. A direct framework mode selection from the same state did register location requests; subsequent Metok location delivered a TwilightState and sunset alarm.
+
+Match the existing legacy controller by persisting the choice when location is enabled, retaining pending and disabled feedback. The provider overlay controls routing and cannot initialize the fused cache before the user selects a schedule. This fixes the Settings path for any device that uses it without modifying providers, timers, or other theme modes.
+
+Exercise the empty-cache path in the existing preference and storage Robotests. Both changed Kotlin production files compile against the previous build jars and git diff --check passed. Full Robotests, image build, and clean-data UI acceptance remain pending.
+
+Change-Id: I4c8f7e0bdd3e6bb1d49f56849123b582f6141c4a
+---
+ .../display/darkmode/DarkModeSchedulePreference.kt       | 5 ++---
+ .../settings/display/darkmode/DarkModeScheduleStorage.kt | 6 ++----
+ .../display/darkmode/DarkModeSchedulePreferenceTest.kt   | 8 +++++++-
+ .../display/darkmode/DarkModeScheduleStorageTest.kt      | 9 +++++++++
+ 4 files changed, 20 insertions(+), 8 deletions(-)
+
+diff --git a/src/com/android/settings/display/darkmode/DarkModeSchedulePreference.kt b/src/com/android/settings/display/darkmode/DarkModeSchedulePreference.kt
+index 9613f9a8994..a03396a1479 100644
+--- a/src/com/android/settings/display/darkmode/DarkModeSchedulePreference.kt
++++ b/src/com/android/settings/display/darkmode/DarkModeSchedulePreference.kt
+@@ -124,14 +124,13 @@ class DarkModeSchedulePreference(
+         val context = preference.context
+         if (newValue == context.getString(R.string.dark_ui_auto_mode_auto)) {
+             val locationManager = context.getSystemService(LocationManager::class.java)
+-            if (locationManager?.isLocationEnabled == false) {
++            if (locationManager?.isLocationEnabled != true) {
+                 TwilightLocationDialog.showLocationOff(context)
+                 return false
+             }
+ 
+-            if (locationManager?.lastLocation == null) {
++            if (locationManager.lastLocation == null) {
+                 TwilightLocationDialog.showLocationPending(context)
+-                return false
+             }
+         }
+         preference.setValue(newValue as String)
+diff --git a/src/com/android/settings/display/darkmode/DarkModeScheduleStorage.kt b/src/com/android/settings/display/darkmode/DarkModeScheduleStorage.kt
+index dccafbfb3fe..1b49b49c099 100644
+--- a/src/com/android/settings/display/darkmode/DarkModeScheduleStorage.kt
++++ b/src/com/android/settings/display/darkmode/DarkModeScheduleStorage.kt
+@@ -69,10 +69,8 @@ class DarkModeScheduleStorage(private val context: Context) :
+             }
+             context.getString(R.string.dark_ui_auto_mode_auto) -> {
+                 val locationManager = context.getSystemService(LocationManager::class.java)
+-                if (
+-                    locationManager?.isLocationEnabled == true &&
+-                        locationManager.lastLocation != null
+-                ) {
++                if (locationManager?.isLocationEnabled == true) {
++                    // TwilightService requests a location after automatic mode is selected.
+                     uiModeManager.nightMode = UiModeManager.MODE_NIGHT_AUTO
+                 }
+             }
+diff --git a/tests/robotests/src/com/android/settings/display/darkmode/DarkModeSchedulePreferenceTest.kt b/tests/robotests/src/com/android/settings/display/darkmode/DarkModeSchedulePreferenceTest.kt
+index 57a5296d1a6..8d96ab02355 100644
+--- a/tests/robotests/src/com/android/settings/display/darkmode/DarkModeSchedulePreferenceTest.kt
++++ b/tests/robotests/src/com/android/settings/display/darkmode/DarkModeSchedulePreferenceTest.kt
+@@ -224,8 +224,14 @@ class DarkModeSchedulePreferenceTest {
+     }
+ 
+     @Test
+-    fun onPreferenceChange_dropDownValueIsAuto_isLocationEnabled_nightModeChangeToAuto() {
++    @TestParameters(value = ["{hasLastLocation: false}", "{hasLastLocation: true}"])
++    fun onPreferenceChange_dropDownValueIsAuto_isLocationEnabled_nightModeChangeToAuto(
++        hasLastLocation: Boolean,
++    ) {
+         mockUiModeManager.stub { on { nightMode } doReturn UiModeManager.MODE_NIGHT_CUSTOM }
++        mockLocationManager.stub {
++            on { lastLocation } doReturn if (hasLastLocation) Location("mock") else null
++        }
+ 
+         preference.onPreferenceChange(
+             preference.createAndBindWidget<DropDownPreference>(context),
+diff --git a/tests/robotests/src/com/android/settings/display/darkmode/DarkModeScheduleStorageTest.kt b/tests/robotests/src/com/android/settings/display/darkmode/DarkModeScheduleStorageTest.kt
+index 160985bf56c..411368df19a 100644
+--- a/tests/robotests/src/com/android/settings/display/darkmode/DarkModeScheduleStorageTest.kt
++++ b/tests/robotests/src/com/android/settings/display/darkmode/DarkModeScheduleStorageTest.kt
+@@ -171,6 +171,15 @@ class DarkModeScheduleStorageTest {
+         verify(mockUiModeManager).nightMode = UiModeManager.MODE_NIGHT_AUTO
+     }
+ 
++    @Test
++    fun setValue_isAuto_withoutLastLocation_nightModeChangesToAuto() {
++        mockLocationManager.stub { on { isLocationEnabled } doReturn true }
++
++        dataStore.setString(KEY, context.getString(R.string.dark_ui_auto_mode_auto))
++
++        verify(mockUiModeManager).nightMode = UiModeManager.MODE_NIGHT_AUTO
++    }
++
+     @Test
+     fun setValue_isAuto_isLocationDisabled_nightModeNonChangeToAuto() {
+         mockLocationManager.stub {
+-- 
+2.53.0
+

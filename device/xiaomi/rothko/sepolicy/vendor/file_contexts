@@ -1,0 +1,76 @@
+/vendor/bin/hw/android\.hardware\.sensors-service\.multihal-rothko u:object_r:hal_sensors_default_exec:s0
+
+# Retain the platform labels of the stock VNDK runtime aliases.
+/vendor/lib64/android\.hardware\.graphics\.allocator-V2-ndk-v34\.so u:object_r:same_process_hal_file:s0
+/vendor/lib64/libgralloctypes-v34\.so u:object_r:same_process_hal_file:s0
+/vendor/lib64/libbase-rothko-v34\.so u:object_r:same_process_hal_file:s0
+
+# Stock vibrator domain; its AIDL registration is adapted to /default.
+/odm/bin/hw/vendor\.xiaomi\.hardware\.vibratorfeature\.service u:object_r:hal_vibrator_default_exec:s0
+
+# Stock Xiaomi THP HAL, device and private data paths.
+/odm/bin/hw/vendor\.xiaomi\.hw\.touchfeature-service u:object_r:hal_touchfeature_xiaomi_default_exec:s0
+/dev/xiaomi-touch u:object_r:touchfeature_device:s0
+/dev/xiaomi-touch-knock u:object_r:touchfeature_device:s0
+/dev/xiaomi-thp u:object_r:touchfeature_device:s0
+/data/vendor/touch(/.*)? u:object_r:vendor_data_touchreport_file:s0
+/data/vendor/bsplog/touch(/.*)? u:object_r:vendor_bsp_touch_log_file:s0
+
+/(vendor|system/vendor)/bin/uart_launcher    u:object_r:uart_launcher_exec:s0
+
+# Stock audio parameter ownership; reuse the existing MTK data type/rules.
+/data/vendor/audio(/.*)? u:object_r:mtk_audiohal_data_file:s0
+
+# Keep camera runtime output separate from generic vendor data.
+/data/vendor/camera(/.*)? u:object_r:vendor_camera_runtime_data_file:s0
+/data/vendor/camera/offlinelog/camtombstone(/.*)? u:object_r:vendor_camera_tombstone_data_file:s0
+
+# Original DisplayFeature service, device and private generated state.
+/vendor/bin/hw/vendor\.xiaomi\.hardware\.displayfeature_aidl-service u:object_r:hal_displayfeature_xiaomi_default_exec:s0
+/dev/mi_display/disp_feature u:object_r:displayfeature_device:s0
+/data/vendor/display(/.*)? u:object_r:vendor_display_runtime_data_file:s0
+
+/odm/bin/hw/vendor\.novatek\.hardware\.visdisplaysrv-service u:object_r:hal_visdisplaysrv_default_exec:s0
+/dev/vis_display_spidev u:object_r:nvt_device:s0
+
+# Original fingerprint daemon and its actual rothko driver node.
+/vendor/bin/hw/mfp-daemon u:object_r:hal_fingerprint_default_exec:s0
+/dev/xiaomi-fp u:object_r:fingerprint_device:s0
+/data/vendor/goodix(/.*)? u:object_r:vendor_fingerprint_runtime_data_file:s0
+/data/vendor/gf_data(/.*)? u:object_r:vendor_fingerprint_runtime_data_file:s0
+/data/vendor/fingerprint(/.*)? u:object_r:vendor_fingerprint_runtime_data_file:s0
+/data/vendor/misc/mi_fp(/.*)? u:object_r:vendor_fingerprint_runtime_data_file:s0
+
+# Stock MTK MNLD data/control nodes; labels and access match the shipped
+# vendor policy, which is newer than the common MTK policy in this tree.
+/dev/gpsmdl.*(/.*)? u:object_r:gpsmdl_device:s0
+/dev/gpsstrg.*(/.*)? u:object_r:gpsstrg_device:s0
+/dev/fw_log_gpsmcu u:object_r:fw_log_gpsmcu_device:s0
+
+# Actual stock face daemon and its private runtime data, no ODM executable.
+/vendor/bin/hw/mifaced u:object_r:hal_face_default_exec:s0
+/data/vendor/face(/.*)? u:object_r:face_vendor_data_file:s0
+
+# Device colour controller and its persisted default profile.
+/vendor/bin/hw/vendor\.lineage\.livedisplay-service\.rothko u:object_r:hal_livedisplay_rothko_exec:s0
+/data/vendor/rothko_display_color(/.*)? u:object_r:rothko_display_color_data_file:s0
+
+# Stock TMS NFC service, its controller node and private state.
+/(vendor|system/vendor)/bin/hw/android\.hardware\.nfc-service-tms u:object_r:hal_nfc_default_exec:s0
+/dev/tms_nfc u:object_r:nfc_device:s0
+/dev/tms_ese u:object_r:secure_element_device:s0
+/data/vendor/secure_element(/.*)? u:object_r:secure_element_vendor_data_file:s0
+
+# Device-specific health policy for the frozen MTK charge-time estimate.
+/(vendor|system/vendor)/bin/hw/android\.hardware\.health-service\.rothko u:object_r:hal_health_default_exec:s0
+
+# Stock Xiaomi charging authentication and thermal control daemons.
+/(vendor|system/vendor)/bin/batterysecret u:object_r:batterysecret_exec:s0
+/(vendor|system/vendor)/bin/mi_thermald u:object_r:mi_thermald_exec:s0
+
+/vendor/bin/hw/vendor\.xiaomi\.hardware\.batteryantiaging-service u:object_r:hal_batteryantiaging_default_exec:s0
+/odm/etc/charger/BAA_config_(common|rothko)\.json u:object_r:batteryantiaging_cfg_file:s0
+/data/vendor/batteryantiaging(/.*)? u:object_r:batteryantiaging_cache_file:s0
+
+/vendor/bin/hw/vendor\.dolby\.hardware\.dms@2\.0-service u:object_r:hal_dms_rothko_default_exec:s0
+/data/vendor/dolby(/.*)? u:object_r:vendor_dolby_data_file:s0

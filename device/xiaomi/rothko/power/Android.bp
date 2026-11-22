@@ -1,0 +1,13 @@
+cc_library_static {
+    name: "libperfmgr-ext-xiaomi",
+    defaults: ["android.hardware.power-ndk_shared"],
+    vendor: true,
+    srcs: [
+        "power-mode.cpp",
+        "TouchFeature.cpp",
+    ],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+    ],
+}

@@ -1,0 +1,36 @@
+source image: rothko OS3.0.307.0 stock dump
+apk source: system_ext/priv-app/ImsService/ImsService.apk
+boot jar sources: system_ext/framework/mediatek-ims-{base,common}.jar
+native sources: system_ext/{bin/vtservice,lib64/*.so}
+system provider: system/lib64/libhidltransport.so
+signature: the imported APK is re-signed with the build platform key
+
+a4b25608dfd07d0789f1b24b0d719ac46de233c91765d1d94b890d53294638c3  ImsService.apk
+bb5769a098b59f9d299495981e87500da32e0667cf6a22931de2894d324a82ab  mediatek-ims-base.jar
+4fa90d837783941d1336000d5464c6d1194b51f86d672e3357768a57ef267036  mediatek-ims-common.jar
+7ddbdb412d91a0180ae80609039d5c5ff48c73f94dcb35454b3ca91ffe0747bb  bin/vtservice
+c3e3b4a2ce912b4c8040624eeff38137fee6abead1202dadf6ffe7ed225c6a2e  lib64/libcomutils.so
+0e39b1360691f3d0239129fc8800385ebf0f8973244dca7840c1fea6653a261c  lib64/libhidltransport.so
+9e372dd878f8cc4d8bc6c80617af8f3efcfdf80347c4f3c261d1872929614749  lib64/libimsma.so
+9ebe8d913398e8e5c958c221d9c9d0ac1f970625e72308b5631f264b4326473f  lib64/libimsma_adapt.so
+aaf41f692aa8d3e2aaffad6c674dc40eeea1d25e5c5f7525f52bbeabca8c2f45  lib64/libimsma_rtp.so
+9679e24bf6cb5fd82cf0deca50a4588a7601b503b4cede82c42b2e50b1afb2c8  lib64/libimsma_socketwrapper.so
+4a7de6296c04837d71b769cf67445723d21b0021988e2602df1783550cebac13  lib64/libmtk_vt_service.so
+ea841613401e5a4aaed04f703165527867219282a82bea2e8698782085daeb1c  lib64/libmtk_vt_wrapper.so
+bae209290043f263f990bf814158dc338f611cb8d649856db48454536b0cbfac  lib64/libsignal.so
+b6c58b8594cfd2e2985e81e990e8afa8f3d2ea5cc05764953c8669e873902e92  lib64/libsink.so
+f61f2171832daadfdb4f7175c631e139065250f1d6d5ff30381a8426346370ef  lib64/libsource.so
+683017a10de4519f2698110b63ef48066d05ebcaed7bf67f82e518460e9b9ac5  lib64/libvcodec_cap.so
+e7c53409aaefc3c9d1db9041527eafce9d835e033b4cdb4f4c2562c1e664b0fd  lib64/libvcodec_capenc.so
+0879b73c9925e37f68180e2101309e4cbe4254cb200ee7411084f3ef9ce6ec0a  lib64/libvt_avsync.so
+2a7a90566700791fa87e34544806be7aed67f0c122a351a7711e06b725a1f4be  lib64/vendor.mediatek.hardware.videotelephony-V1-ndk.so
+d2aa9c6c934b6f1d078a310bb7933e4ec0ec4c7f51f22dd510fdb4f099f1964d  lib64/vendor.mediatek.hardware.videotelephony@1.0.so
+
+Android 17 compatibility update (2026-11-15)
+Original libsink.so SHA256 bb3d2bf5af3195bae8e4ffa64a60326fa284b187af4ee3c0769b18f47b2550f4
+Added DT_NEEDED libaudioclient_shim.so using extract-utils patchelf 0.18 --no-sort --add-needed.
+Reuse upstream hardware/lineage/compat b296f4f legacy no-string AudioTrack constructor,
+which forwards to the current constructor with empty codecProvenance.
+Upstream libaudioclient ABI requires that final string in Android 17.
+Only libsink receives this dependency and its Soong shared_libs declaration.
+Unified build and IMS/video-call device acceptance pending.

@@ -1,0 +1,175 @@
+{
+    "Sensors": [
+        {
+            "Name": "CPU",
+            "Type": "CPU",
+            "ZoneName": "soc_max",
+            "HotThreshold": [
+                "NAN",
+                "NAN",
+                "NAN",
+                85.0,
+                90.0,
+                100.0,
+                117.0
+            ],
+            "VrThreshold": "85.0",
+            "Multiplier": 0.001
+        },
+        {
+            "Name": "GPU",
+            "Type": "GPU",
+            "ZoneName": "soc_max",
+            "HotThreshold": [
+                "NAN",
+                "NAN",
+                "NAN",
+                85.0,
+                90.0,
+                100.0,
+                117.0
+            ],
+            "VrThreshold": "85.0",
+            "Multiplier": 0.001
+        },
+        {
+            "Name": "BATTERY",
+            "Type": "BATTERY",
+            "HotThreshold": [
+                "NAN",
+                "NAN",
+                "NAN",
+                50.0,
+                55.0,
+                59.0,
+                60.0
+            ],
+            "VrThreshold": "50.0",
+            "Multiplier": 0.001,
+            "ZoneName": "battery"
+        },
+        {
+            "Name": "SKIN",
+            "Type": "SKIN",
+            "HotThreshold": [
+                "NAN",
+                53.0,
+                55.0,
+                57.0,
+                70.0,
+                80.0,
+                90.0
+            ],
+            "VrThreshold": "50.0",
+            "Multiplier": 0.001,
+            "ZoneName": "battery"
+        },
+        {
+            "Name": "POWER_AMPLIFIER",
+            "Type": "POWER_AMPLIFIER",
+            "HotThreshold": [
+                "NAN",
+                "NAN",
+                "NAN",
+                68.0,
+                90.0,
+                100.0,
+                110.0
+            ],
+            "VrThreshold": "68.0",
+            "Multiplier": 0.001,
+            "VirtualSensor": true,
+            "Combination": [
+                "mtktsbtsnrpa",
+                "mtktsbtsmdpa"
+            ],
+            "Coefficient": [
+                1,
+                1
+            ],
+            "Formula": "MAXIMUM"
+        },
+        {
+            "Name": "NPU",
+            "Type": "NPU",
+            "ZoneName": "soc_max",
+            "HotThreshold": [
+                "NAN",
+                "NAN",
+                "NAN",
+                85.0,
+                90.0,
+                100.0,
+                117.0
+            ],
+            "VrThreshold": "NAN",
+            "Multiplier": 0.001
+        },
+        {
+            "Name": "TPU",
+            "Type": "TPU",
+            "ZoneName": "soc_max",
+            "HotThreshold": [
+                "NAN",
+                "NAN",
+                "NAN",
+                85.0,
+                90.0,
+                100.0,
+                117.0
+            ],
+            "VrThreshold": "NAN",
+            "Multiplier": 0.001
+        },
+        {
+            "Name": "SOC",
+            "Type": "SOC",
+            "ZoneName": "soc_max",
+            "HotThreshold": [
+                "NAN",
+                "NAN",
+                "NAN",
+                85.0,
+                90.0,
+                100.0,
+                117.0
+            ],
+            "VrThreshold": "NAN",
+            "Multiplier": 0.001
+        },
+        {
+            "Name": "mtktsbtsnrpa",
+            "Type": "UNKNOWN",
+            "Hidden": true,
+            "Multiplier": 0.001
+        },
+        {
+            "Name": "mtktsbtsmdpa",
+            "Type": "UNKNOWN",
+            "Hidden": true,
+            "Multiplier": 0.001
+        }
+    ],
+    "CoolingDevices": [
+        {
+            "Name": "devfreq-13000000.mali",
+            "Type": "GPU"
+        },
+        {
+            "Name": "charger-cooler",
+            "Type": "COMPONENT"
+        },
+        {
+            "Name": "lcd-backlight",
+            "Type": "COMPONENT"
+        },
+        {
+            "Name": "wifi-cooler",
+            "Type": "COMPONENT"
+        },
+        {
+            "Name": "flashlight_cooler",
+            "Type": "COMPONENT"
+        }
+    ]
+}

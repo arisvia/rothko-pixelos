@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+
+type hal_touchfeature_xiaomi_service, service_manager_type, hal_service_type, protected_service;
+
+type hal_displayfeature_xiaomi_service, service_manager_type, hal_service_type, protected_service;
+
+type hal_visdisplaysrv_service, service_manager_type, hal_service_type, protected_service;
+
+# The stock HWC RGB notifier checks whether the optional CIT service is declared.
+# Restore its exact stock label/find rule; no server, Binder call, or calibration access.
+type vendor_hal_citsensorservice_xiaomi_service, service_manager_type, hal_service_type, protected_service;
+allow hal_graphics_composer_default vendor_hal_citsensorservice_xiaomi_service:service_manager find;
+
+# The TMS NFC binary registers this vendor AIDL extension server alongside
+# the standard android.hardware.nfc.INfc/default instance.
+type tmsnfc_aidl_service, service_manager_type;
+
+type hal_batteryantiaging_service, service_manager_type, hal_service_type, protected_service;
+
+type hal_aidlbgservice_service, service_manager_type, hal_service_type, protected_service;
+
+type mtk_hal_isphal_service, service_manager_type, hal_service_type, protected_service;

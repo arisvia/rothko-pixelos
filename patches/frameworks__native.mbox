@@ -1,0 +1,716 @@
+From 388492a6a1e0a22bff45a54ef797271a4400036e Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Sat, 14 Nov 2026 01:32:32 +0800
+Subject: [PATCH] rothko: adapt frameworks/native integration to Android 17
+
+Official 24.0 target: a96adf2c6e62dbb22299cd83bbb9ea4bc569e985
+Recorded 23.2 baseline: b236ef2b472c0c7aec73c36156ae5a189a737171
+
+Resolve against the 24.0 APIs and preserve device integration contracts.
+Prefer the upstream codec naming and HAL-owned face preview interfaces.
+Display persistence migration covers legacy and refactored stores.
+SurfaceFlinger power notifications follow the upstream asynchronous result.
+Details and companion dependencies are recorded in the project document
+LINEAGE_24_MIGRATION_20261114.zh-CN.md.
+
+Validation: whitespace and conflict-marker checks passed. Extracted
+brightness persistence checks passed where applicable. Android compilation,
+full platform tests and flashed 24.0 acceptance remain pending.
+---
+ libs/gui/BLASTBufferQueue.cpp                 |   6 +-
+ .../CompositionEngine/Android.bp              |   7 +
+ .../compositionengine/DisplayColorExtension.h |  71 +++++++++
+ .../include/compositionengine/Output.h        |   1 +
+ .../include/compositionengine/impl/Display.h  |   1 +
+ .../include/compositionengine/impl/Output.h   |   4 +
+ .../CompositionEngine/src/Display.cpp         |  20 ++-
+ .../src/DisplayColorExtension.cpp             |  17 ++
+ .../CompositionEngine/src/Output.cpp          |  63 ++++++++
+ .../CompositionEngine/tests/DisplayTest.cpp   |  18 +++
+ .../CompositionEngine/tests/OutputTest.cpp    | 146 ++++++++++++++++++
+ .../DisplayHardware/HWComposer.cpp            |  29 +++-
+ services/surfaceflinger/SurfaceFlinger.cpp    |  19 +++
+ 13 files changed, 393 insertions(+), 9 deletions(-)
+ create mode 100644 services/surfaceflinger/CompositionEngine/include/compositionengine/DisplayColorExtension.h
+ create mode 100644 services/surfaceflinger/CompositionEngine/src/DisplayColorExtension.cpp
+
+diff --git a/libs/gui/BLASTBufferQueue.cpp b/libs/gui/BLASTBufferQueue.cpp
+index 8000691fa3432a582d0467c38820d31ed1696ade..d7a092a713addb599b60a691d8d2a5b929fe7d0e 100644
+--- a/libs/gui/BLASTBufferQueue.cpp
++++ b/libs/gui/BLASTBufferQueue.cpp
+@@ -219,9 +219,6 @@ void BLASTBufferQueue::initialize() {
+             },
+             this);
+ 
+-    // safe default, most producers are expected to override this
+-    mProducer->setMaxDequeuedBufferCount(2);
+-
+     BQA_LOGV("BLASTBufferQueue created");
+ }
+ 
+@@ -268,6 +265,9 @@ BLASTBufferQueue::~BLASTBufferQueue() {
+ 
+ void BLASTBufferQueue::onFirstRef() {
+     initialize();
++    // This can resize frame history and re-enter mMutex; initialize must return first.
++    // Safe default, most producers are expected to override this.
++    mProducer->setMaxDequeuedBufferCount(2);
+ }
+ 
+ void BLASTBufferQueue::update(const sp<SurfaceControl>& surface, uint32_t width, uint32_t height,
+diff --git a/services/surfaceflinger/CompositionEngine/Android.bp b/services/surfaceflinger/CompositionEngine/Android.bp
+index 741a03db3e58771f0d5a427b53c0bcb105ab67ad..a77055cb3eef3e0228ea629607665f96f8553a2b 100644
+--- a/services/surfaceflinger/CompositionEngine/Android.bp
++++ b/services/surfaceflinger/CompositionEngine/Android.bp
+@@ -72,6 +72,7 @@ filegroup {
+         "src/CompositionEngine.cpp",
+         "src/Display.cpp",
+         "src/DisplayColorProfile.cpp",
++        "src/DisplayColorExtension.cpp",
+         "src/DisplaySurface.cpp",
+         "src/DumpHelpers.cpp",
+         "src/HwcAsyncWorker.cpp",
+@@ -95,10 +96,16 @@ cc_library {
+     cflags: select(soong_config_variable("surfaceflinger", "udfps_lib"), {
+         any @ flag_val: ["-DTARGET_PROVIDES_UDFPS_LIB"],
+         default: [],
++    }) + select(soong_config_variable("surfaceflinger", "display_color_lib"), {
++        any @ flag_val: ["-DTARGET_PROVIDES_DISPLAY_COLOR_LIB"],
++        default: [],
+     }),
+     whole_static_libs: select(soong_config_variable("surfaceflinger", "udfps_lib"), {
+         any @ flag_val: [flag_val],
+         default: ["surfaceflinger_udfps_lib"],
++    }) + select(soong_config_variable("surfaceflinger", "display_color_lib"), {
++        any @ flag_val: [flag_val],
++        default: [],
+     }),
+     srcs: [
+         ":libcompositionengine_sources",
+diff --git a/services/surfaceflinger/CompositionEngine/include/compositionengine/DisplayColorExtension.h b/services/surfaceflinger/CompositionEngine/include/compositionengine/DisplayColorExtension.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..5889a81a6477fa93d1aa01a5c0b7fb5d31d4a27f
+--- /dev/null
++++ b/services/surfaceflinger/CompositionEngine/include/compositionengine/DisplayColorExtension.h
+@@ -0,0 +1,71 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include <cstdint>
++#include <functional>
++#include <optional>
++#include <ui/DisplayId.h>
++#include <ui/GraphicTypes.h>
++#include <utils/Errors.h>
++
++namespace android::compositionengine {
++
++// Platform-private, compile-time device extension. This is not an OEM ABI or
++// an extension to ISurfaceComposer. The default implementation is inert.
++struct DisplayColorPolicy {
++    // Zero means no device policy. Nonzero revisions increase throughout the
++    // SF lifetime, including backend reconnect. A new revision permits one new
++    // HWC attempt even when its mode/intent equals an earlier failed selection.
++    uint64_t revision = 0;
++    std::optional<ui::RenderIntent> renderIntent;
++    bool wideColorGamut = true;
++    // A device-confirmed legacy HLG intent is separate from an SDR user mode.
++    // It cannot override PQ, native HDR or client tone mapping.
++    bool legacyHlg = false;
++};
++
++struct DisplayColorContent {
++    bool enabled = false;
++    bool managed = false;
++    ui::Dataspace sdrCandidate = ui::Dataspace::UNKNOWN;
++    ui::Dataspace hdrCandidate = ui::Dataspace::UNKNOWN;
++    // Candidate after force-output, WCG and legacy/native HDR decisions,
++    // before intent-to-HWC capability mapping. This is still not HWC state.
++    ui::Dataspace outputCandidate = ui::Dataspace::UNKNOWN;
++    // Existing getBestDataspace policy input, not a post-validate result.
++    bool forceHdrClientComposition = false;
++};
++
++enum class DisplayColorPowerMode { Unknown, Off, On, Doze, DozeSuspend };
++
++class DisplayColorExtension {
++public:
++    virtual ~DisplayColorExtension() = default;
++    virtual bool isEnabled() const { return false; }
++
++    // All methods may run under SF/composition locks. Implementations must
++    // only read cached policy or enqueue/coalesce bounded local state. No
++    // Binder/vendor IPC, disk access, waits, or calling invalidate inline.
++    virtual void setInvalidateCallback(std::function<void()> /*invalidate*/) {}
++    virtual void onDisplayConnected(PhysicalDisplayId, bool /*internal*/) {}
++    virtual void onDisplayDisconnected(PhysicalDisplayId) {}
++    virtual DisplayColorPolicy getPolicy(PhysicalDisplayId) const { return {}; }
++    virtual void onContent(PhysicalDisplayId, const DisplayColorContent&) {}
++    virtual void onPolicyRejected(PhysicalDisplayId, uint64_t /*revision*/) {}
++    virtual void onColorProfile(PhysicalDisplayId, uint64_t /*revision*/, ui::ColorMode,
++                                ui::Dataspace, ui::RenderIntent, status_t /*hwcResult*/) {}
++    // accepted describes the last actual HWC call, including an ON fallback.
++    // It is neither SF's requested-state cache nor a panel acknowledgement.
++    virtual void onPowerMode(PhysicalDisplayId, DisplayColorPowerMode /*requested*/,
++                             DisplayColorPowerMode /*lastAttempted*/, bool /*accepted*/) {}
++};
++
++// Device providers must isolate virtual/external displays, retain the latest
++// physical state for reconnect, and invoke invalidate only from their worker.
++DisplayColorExtension& getDisplayColorExtension();
++
++} // namespace android::compositionengine
+diff --git a/services/surfaceflinger/CompositionEngine/include/compositionengine/Output.h b/services/surfaceflinger/CompositionEngine/include/compositionengine/Output.h
+index 29b08875e9381237290884ec6628e0e214b3f2f6..032a50c4a502befb05d099145a1a69be84b8d202 100644
+--- a/services/surfaceflinger/CompositionEngine/include/compositionengine/Output.h
++++ b/services/surfaceflinger/CompositionEngine/include/compositionengine/Output.h
+@@ -140,6 +140,7 @@ public:
+         ui::ColorMode mode{ui::ColorMode::NATIVE};
+         ui::Dataspace dataspace{ui::Dataspace::UNKNOWN};
+         ui::RenderIntent renderIntent{ui::RenderIntent::COLORIMETRIC};
++        uint64_t devicePolicyRevision = 0;
+     };
+ 
+     // Use internally to incrementally compute visibility/coverage
+diff --git a/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Display.h b/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Display.h
+index 57bd42876bf3c9ca3ad861bac8cfd50751394172..3ef4f31d2a4a15ae0d3a7ca75f930bd6013a5e0f 100644
+--- a/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Display.h
++++ b/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Display.h
+@@ -113,6 +113,7 @@ private:
+ 
+     DisplayIdVariant mIdVariant;
+     bool mIsDisconnected = false;
++    uint64_t mLastColorPolicyRevision = 0;
+     adpf::PowerAdvisor* mPowerAdvisor = nullptr;
+     int32_t mMaxLayerPictureProfiles = 0;
+ };
+diff --git a/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Output.h b/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Output.h
+index 1b7b2e0989ea1591f19a7b5c541af54c962b0313..8718ba7fc724c9bc5635758d878fb19af84b8919 100644
+--- a/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Output.h
++++ b/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Output.h
+@@ -22,6 +22,7 @@
+ #include <vector>
+ 
+ #include <compositionengine/CompositionEngine.h>
++#include <compositionengine/DisplayColorExtension.h>
+ #include <compositionengine/LayerFECompositionState.h>
+ #include <compositionengine/Output.h>
+ #include <compositionengine/impl/ClientCompositionRequestCache.h>
+@@ -134,6 +135,9 @@ public:
+             bool flushEvenWhenDisabled);
+ 
+ protected:
++    // Device extension access is overridable by the color-policy tests. The
++    // normal implementation still selects the process-wide optional provider.
++    virtual DisplayColorExtension& getDisplayColorExtensionForOutput() const;
+     std::unique_ptr<compositionengine::OutputLayer> createOutputLayer(const sp<LayerFE>&) const;
+     std::optional<size_t> findCurrentOutputLayerForLayer(
+             const sp<compositionengine::LayerFE>&) const;
+diff --git a/services/surfaceflinger/CompositionEngine/src/Display.cpp b/services/surfaceflinger/CompositionEngine/src/Display.cpp
+index 6068e72edb016e917bc17fbe7afa83f8b1626b45..3285f221b0c4eb7d703c5b0f581723d7ed424337 100644
+--- a/services/surfaceflinger/CompositionEngine/src/Display.cpp
++++ b/services/surfaceflinger/CompositionEngine/src/Display.cpp
+@@ -19,6 +19,7 @@
+ #include <compositionengine/CompositionEngine.h>
+ #include <compositionengine/CompositionRefreshArgs.h>
+ #include <compositionengine/DisplayCreationArgs.h>
++#include <compositionengine/DisplayColorExtension.h>
+ #include <compositionengine/DisplaySurface.h>
+ #include <compositionengine/LayerFE.h>
+ #include <compositionengine/impl/Display.h>
+@@ -105,6 +106,12 @@ void Display::disconnect() {
+ 
+     mIsDisconnected = true;
+ 
++    if (auto& extension = getDisplayColorExtension(); extension.isEnabled()) {
++        if (const auto id = getDisplayIdVariant().and_then(asPhysicalDisplayId)) {
++            extension.onDisplayDisconnected(*id);
++        }
++    }
++
+     if (const auto id = getDisplayIdVariant().and_then(asHalDisplayId<DisplayIdVariant>)) {
+         getCompositionEngine().getHwComposer().disconnectDisplay(*id);
+     }
+@@ -126,7 +133,8 @@ void Display::setColorTransform(const compositionengine::CompositionRefreshArgs&
+ void Display::setColorProfile(const ColorProfile& colorProfile) {
+     if (colorProfile.mode == getState().colorMode &&
+         colorProfile.dataspace == getState().dataspace &&
+-        colorProfile.renderIntent == getState().renderIntent) {
++        colorProfile.renderIntent == getState().renderIntent &&
++        colorProfile.devicePolicyRevision == mLastColorPolicyRevision) {
+         return;
+     }
+ 
+@@ -139,8 +147,14 @@ void Display::setColorProfile(const ColorProfile& colorProfile) {
+ 
+     const auto physicalId = getDisplayIdVariant().and_then(asPhysicalDisplayId);
+     LOG_FATAL_IF(!physicalId);
+-    getCompositionEngine().getHwComposer().setActiveColorMode(*physicalId, colorProfile.mode,
+-                                                              colorProfile.renderIntent);
++    const auto result = getCompositionEngine().getHwComposer().setActiveColorMode(
++            *physicalId, colorProfile.mode, colorProfile.renderIntent);
++    // Keep upstream selected-state behavior, but report the real call result
++    // separately. Retry a failed equal profile only on a new policy revision.
++    mLastColorPolicyRevision = colorProfile.devicePolicyRevision;
++    getDisplayColorExtension().onColorProfile(*physicalId, colorProfile.devicePolicyRevision,
++                                             colorProfile.mode, colorProfile.dataspace,
++                                             colorProfile.renderIntent, result);
+ }
+ 
+ void Display::dump(std::string& out) const {
+diff --git a/services/surfaceflinger/CompositionEngine/src/DisplayColorExtension.cpp b/services/surfaceflinger/CompositionEngine/src/DisplayColorExtension.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..d9f191c542dce7243b73611c88aeeda2b652093e
+--- /dev/null
++++ b/services/surfaceflinger/CompositionEngine/src/DisplayColorExtension.cpp
+@@ -0,0 +1,17 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include <compositionengine/DisplayColorExtension.h>
++
++#ifndef TARGET_PROVIDES_DISPLAY_COLOR_LIB
++namespace android::compositionengine {
++
++DisplayColorExtension& getDisplayColorExtension() {
++    static DisplayColorExtension extension;
++    return extension;
++}
++
++} // namespace android::compositionengine
++#endif
+diff --git a/services/surfaceflinger/CompositionEngine/src/Output.cpp b/services/surfaceflinger/CompositionEngine/src/Output.cpp
+index 28250e0b07fc0c4c6ac1797420c9a6b4b3174f37..8fea7f1273390fd9fd00e0153bc6c8261b438739 100644
+--- a/services/surfaceflinger/CompositionEngine/src/Output.cpp
++++ b/services/surfaceflinger/CompositionEngine/src/Output.cpp
+@@ -21,6 +21,7 @@
+ #include <compositionengine/CompositionEngine.h>
+ #include <compositionengine/CompositionRefreshArgs.h>
+ #include <compositionengine/DisplayColorProfile.h>
++#include <compositionengine/DisplayColorExtension.h>
+ #include <compositionengine/LayerFE.h>
+ #include <compositionengine/LayerFECompositionState.h>
+ #include <compositionengine/RenderSurface.h>
+@@ -1096,6 +1097,10 @@ ui::Dataspace Output::getBestDataspace(ui::Dataspace* outHdrDataSpace,
+                 if (*outHdrDataSpace == ui::Dataspace::UNKNOWN) {
+                     *outHdrDataSpace = ui::Dataspace::BT2020_HLG;
+                 }
++                if (*outHdrDataSpace == ui::Dataspace::BT2020_HLG) {
++                    *outIsHdrClientComposition |=
++                            layer->getLayerFE().getCompositionState()->forceClientComposition;
++                }
+                 break;
+             default:
+                 break;
+@@ -1105,9 +1110,20 @@ ui::Dataspace Output::getBestDataspace(ui::Dataspace* outHdrDataSpace,
+     return bestDataSpace;
+ }
+ 
++DisplayColorExtension& Output::getDisplayColorExtensionForOutput() const {
++    return compositionengine::getDisplayColorExtension();
++}
++
+ compositionengine::Output::ColorProfile Output::pickColorProfile(
+         const compositionengine::CompositionRefreshArgs& refreshArgs) const {
++    auto& colorExtension = getDisplayColorExtensionForOutput();
++    const auto physicalId = colorExtension.isEnabled()
++            ? getDisplayIdVariant().and_then(asPhysicalDisplayId)
++            : ftl::Optional<PhysicalDisplayId>{};
+     if (refreshArgs.outputColorSetting == OutputColorSetting::kUnmanaged) {
++        if (physicalId) {
++            colorExtension.onContent(*physicalId, {.enabled = getState().isEnabled});
++        }
+         return ColorProfile{ui::ColorMode::NATIVE, ui::Dataspace::UNKNOWN,
+                             ui::RenderIntent::COLORIMETRIC};
+     }
+@@ -1115,6 +1131,21 @@ compositionengine::Output::ColorProfile Output::pickColorProfile(
+     ui::Dataspace hdrDataSpace;
+     bool isHdrClientComposition = false;
+     ui::Dataspace bestDataSpace = getBestDataspace(&hdrDataSpace, &isHdrClientComposition);
++    const auto sdrCandidate = bestDataSpace;
++    const bool forcedClient = refreshArgs.forcedClientCompositionLayerStacks.contains(
++            getState().layerFilter.layerStack);
++
++    DisplayColorPolicy devicePolicy;
++    if (physicalId) {
++        devicePolicy = colorExtension.getPolicy(*physicalId);
++        // Preserve the existing HDR selection. WCG only adjusts its SDR
++        // candidate when HDR is present; it is not a global color-management
++        // switch and does not classify layers a second time.
++        if (devicePolicy.revision != 0 && !devicePolicy.wideColorGamut &&
++            hdrDataSpace != ui::Dataspace::UNKNOWN) {
++            bestDataSpace = ui::Dataspace::V0_SRGB;
++        }
++    }
+ 
+     switch (refreshArgs.forceOutputColorMode) {
+         case ui::ColorMode::SRGB:
+@@ -1134,6 +1165,15 @@ compositionengine::Output::ColorProfile Output::pickColorProfile(
+         bestDataSpace = hdrDataSpace;
+     }
+ 
++    if (physicalId) {
++        colorExtension.onContent(*physicalId, {.enabled = getState().isEnabled,
++                                               .managed = true,
++                                               .sdrCandidate = sdrCandidate,
++                                               .hdrCandidate = hdrDataSpace,
++                                               .outputCandidate = bestDataSpace,
++                                               .forceHdrClientComposition = isHdrClientComposition || forcedClient});
++    }
++
+     ui::RenderIntent intent;
+     switch (refreshArgs.outputColorSetting) {
+         case OutputColorSetting::kManaged:
+@@ -1155,6 +1195,29 @@ compositionengine::Output::ColorProfile Output::pickColorProfile(
+     mDisplayColorProfile->getBestColorMode(bestDataSpace, intent, &outDataSpace, &outMode,
+                                            &outRenderIntent);
+ 
++    // A cached SDR intent must not override HDR. A separately identified device
++    // HLG policy may only select a supported legacy HWC intent for HLG content;
++    // native HDR and client tone mapping keep the upstream selection.
++    const bool hlg = hdrDataSpace == ui::Dataspace::BT2020_HLG ||
++            hdrDataSpace == ui::Dataspace::BT2020_ITU_HLG;
++    const bool policyMatchesContent = devicePolicy.legacyHlg
++            ? hlg && !isHdr && !isHdrClientComposition && !forcedClient
++            : hdrDataSpace == ui::Dataspace::UNKNOWN;
++    if (policyMatchesContent && devicePolicy.revision != 0 && devicePolicy.renderIntent) {
++        ui::ColorMode deviceMode;
++        ui::Dataspace deviceDataSpace;
++        ui::RenderIntent deviceIntent;
++        mDisplayColorProfile->getBestColorMode(bestDataSpace, *devicePolicy.renderIntent,
++                                              &deviceDataSpace, &deviceMode, &deviceIntent);
++        // Do not accept getBestColorMode's UNKNOWN/NATIVE fallback as a
++        // successful application of an unsupported vendor intent.
++        if (deviceDataSpace != ui::Dataspace::UNKNOWN &&
++            deviceIntent == *devicePolicy.renderIntent) {
++            return ColorProfile{deviceMode, deviceDataSpace, deviceIntent, devicePolicy.revision};
++        }
++        colorExtension.onPolicyRejected(*physicalId, devicePolicy.revision);
++    }
++
+     return ColorProfile{outMode, outDataSpace, outRenderIntent};
+ }
+ 
+diff --git a/services/surfaceflinger/CompositionEngine/tests/DisplayTest.cpp b/services/surfaceflinger/CompositionEngine/tests/DisplayTest.cpp
+index 2fdd9824f189108a937faa6c7268437ddd5660f2..ae0dc554fc7281f7475d5d52290a3151a1b93e90 100644
+--- a/services/surfaceflinger/CompositionEngine/tests/DisplayTest.cpp
++++ b/services/surfaceflinger/CompositionEngine/tests/DisplayTest.cpp
+@@ -447,6 +447,24 @@ TEST_F(DisplaySetColorModeTest, setsModeUnlessNoChange) {
+     EXPECT_EQ(ui::RenderIntent::TONE_MAP_COLORIMETRIC, mDisplay->getState().renderIntent);
+ }
+ 
++TEST_F(DisplaySetColorModeTest, retriesEqualFailedProfileOnlyOnNewPolicyRevision) {
++    // The upstream selected-state cache is intentionally unchanged on failure;
++    // it must not cause a reconnect to skip a new device policy application.
++    Output::ColorProfile profile{ui::ColorMode::NATIVE, ui::Dataspace::UNKNOWN,
++                                 ui::RenderIntent::COLORIMETRIC, 1};
++    EXPECT_CALL(mHwComposer,
++                setActiveColorMode(DEFAULT_DISPLAY_ID, profile.mode, profile.renderIntent))
++            .WillOnce(Return(UNKNOWN_ERROR))
++            .WillOnce(Return(NO_ERROR));
++    mDisplay->setColorProfile(profile);
++    // Repeated frames of the same revision must not create a failure loop.
++    mDisplay->setColorProfile(profile);
++    mDisplay->setColorProfile(profile);
++    profile.devicePolicyRevision = 2;
++    mDisplay->setColorProfile(profile);
++    mDisplay->setColorProfile(profile);
++}
++
+ TEST_F(DisplaySetColorModeTest, doesNothingForVirtualDisplay) {
+     using ColorProfile = Output::ColorProfile;
+ 
+diff --git a/services/surfaceflinger/CompositionEngine/tests/OutputTest.cpp b/services/surfaceflinger/CompositionEngine/tests/OutputTest.cpp
+index 3f1d403ca9303c420300e7e1a65c1a45d81d1421..cf8d3dda4ffea16be197e534e00a3ab739754076 100644
+--- a/services/surfaceflinger/CompositionEngine/tests/OutputTest.cpp
++++ b/services/surfaceflinger/CompositionEngine/tests/OutputTest.cpp
+@@ -2144,6 +2144,15 @@ struct OutputUpdateColorProfileTest : public testing::Test {
+         // Sets up the helper functions called by the function under test to use
+         // mock implementations.
+         MOCK_METHOD1(setColorProfile, void(const ColorProfile&));
++        DisplayColorExtension* colorExtensionForTest = nullptr;
++        DisplayColorExtension& getDisplayColorExtensionForOutput() const override {
++            return colorExtensionForTest ? *colorExtensionForTest
++                                         : impl::Output::getDisplayColorExtensionForOutput();
++        }
++        ftl::Optional<DisplayIdVariant> getDisplayIdVariant() const override {
++            if (colorExtensionForTest) return DisplayIdVariant{PhysicalDisplayId::fromPort(0)};
++            return impl::Output::getDisplayIdVariant();
++        }
+     };
+ 
+     struct Layer {
+@@ -2204,6 +2213,143 @@ TEST_F(OutputUpdateColorProfileTest, setsAColorProfileWhenUnmanaged) {
+     mOutput.updateColorProfile(mRefreshArgs);
+ }
+ 
++struct OutputUpdateColorProfileTest_CachedSdrPolicy : OutputUpdateColorProfileTest {
++    struct CachedPolicy : DisplayColorExtension {
++        DisplayColorPolicy policy{.revision = 42,
++                                  .renderIntent = static_cast<ui::RenderIntent>(257),
++                                  .wideColorGamut = false};
++        bool isEnabled() const override { return true; }
++        DisplayColorPolicy getPolicy(PhysicalDisplayId) const override {
++            return policy;
++        }
++        void onContent(PhysicalDisplayId, const DisplayColorContent& content) override {
++            observed = content;
++            // Deliberately leave the cached SDR policy intact, as happens
++            // before the asynchronous device worker processes this HDR frame.
++        }
++        void onPolicyRejected(PhysicalDisplayId, uint64_t) override { ++rejected; }
++        DisplayColorContent observed;
++        int rejected = 0;
++    } extension;
++
++    OutputUpdateColorProfileTest_CachedSdrPolicy() {
++        mOutput.colorExtensionForTest = &extension;
++        mRefreshArgs.outputColorSetting = OutputColorSetting::kManaged;
++        EXPECT_CALL(mOutput, getOutputLayerCount()).WillRepeatedly(Return(1u));
++        EXPECT_CALL(*mDisplayColorProfile,
++                    getBestColorMode(_, static_cast<ui::RenderIntent>(257), _, _, _)).Times(0);
++    }
++
++    void verifyHdrFrame(ui::Dataspace hdr, bool legacy, bool client) {
++        mLayer1.mLayerFEState.dataspace = hdr;
++        mLayer1.mLayerFEState.forceClientComposition = client;
++        EXPECT_CALL(*mDisplayColorProfile, hasLegacyHdrSupport(hdr)).WillOnce(Return(legacy));
++        const bool nativeHdr = !legacy && !client;
++        const auto dataspace = nativeHdr ? hdr : ui::Dataspace::V0_SRGB;
++        const auto intent = nativeHdr ? ui::RenderIntent::TONE_MAP_COLORIMETRIC
++                                      : ui::RenderIntent::COLORIMETRIC;
++        const auto mode = nativeHdr ? (hdr == ui::Dataspace::BT2020_HLG
++                                               ? ui::ColorMode::BT2100_HLG
++                                               : ui::ColorMode::BT2100_PQ)
++                                    : ui::ColorMode::SRGB;
++        EXPECT_CALL(*mDisplayColorProfile, getBestColorMode(dataspace, intent, _, _, _))
++                .WillOnce(DoAll(SetArgPointee<2>(dataspace), SetArgPointee<3>(mode),
++                                SetArgPointee<4>(intent)));
++        EXPECT_CALL(mOutput, setColorProfile(ColorProfileEq(ColorProfile{mode, dataspace, intent})));
++        mOutput.updateColorProfile(mRefreshArgs);
++        EXPECT_EQ(hdr, extension.observed.hdrCandidate);
++        EXPECT_EQ(dataspace, extension.observed.outputCandidate);
++        EXPECT_EQ(0, extension.rejected);
++    }
++};
++
++TEST_F(OutputUpdateColorProfileTest_CachedSdrPolicy, firstPqFramePreservesNativeToneMapping) {
++    verifyHdrFrame(ui::Dataspace::BT2020_PQ, false, false);
++}
++
++TEST_F(OutputUpdateColorProfileTest_CachedSdrPolicy, firstHlgFramePreservesNativeToneMapping) {
++    verifyHdrFrame(ui::Dataspace::BT2020_HLG, false, false);
++}
++
++TEST_F(OutputUpdateColorProfileTest_CachedSdrPolicy, firstLegacyHdrFramePreservesUpstreamPolicy) {
++    verifyHdrFrame(ui::Dataspace::BT2020_PQ, true, false);
++}
++
++TEST_F(OutputUpdateColorProfileTest_CachedSdrPolicy, firstClientHdrFramePreservesUpstreamPolicy) {
++    verifyHdrFrame(ui::Dataspace::BT2020_PQ, false, true);
++}
++
++struct OutputUpdateColorProfileTest_CachedHlgPolicy
++      : OutputUpdateColorProfileTest_CachedSdrPolicy {
++    OutputUpdateColorProfileTest_CachedHlgPolicy() {
++        extension.policy = {.revision = 42,
++                            .renderIntent = static_cast<ui::RenderIntent>(275),
++                            .wideColorGamut = true,
++                            .legacyHlg = true};
++    }
++
++    void verifyPolicy(ui::Dataspace hdr, bool legacy, bool client, bool supported,
++                      bool forcedClient = false) {
++        if (forcedClient) {
++            mRefreshArgs.forcedClientCompositionLayerStacks.insert(
++                    mOutput.getState().layerFilter.layerStack);
++        }
++        const bool hlg = hdr == ui::Dataspace::BT2020_HLG ||
++                hdr == ui::Dataspace::BT2020_ITU_HLG;
++        const auto normalizedHdr = hlg ? ui::Dataspace::BT2020_HLG : hdr;
++        mLayer1.mLayerFEState.dataspace = hdr;
++        mLayer1.mLayerFEState.forceClientComposition = client;
++        EXPECT_CALL(*mDisplayColorProfile, hasLegacyHdrSupport(normalizedHdr))
++                .WillOnce(Return(legacy));
++        const bool native = !legacy && !client;
++        const auto target = native ? normalizedHdr : ui::Dataspace::DISPLAY_P3;
++        const auto normalIntent = native ? ui::RenderIntent::TONE_MAP_COLORIMETRIC
++                                         : ui::RenderIntent::COLORIMETRIC;
++        const auto mode = native ? (hlg ? ui::ColorMode::BT2100_HLG : ui::ColorMode::BT2100_PQ)
++                                 : ui::ColorMode::DISPLAY_P3;
++        EXPECT_CALL(*mDisplayColorProfile, getBestColorMode(target, normalIntent, _, _, _))
++                .WillOnce(DoAll(SetArgPointee<2>(target), SetArgPointee<3>(mode),
++                                SetArgPointee<4>(normalIntent)));
++        const bool eligible = hlg && legacy && !client && !forcedClient;
++        const auto oemIntent = static_cast<ui::RenderIntent>(275);
++        if (eligible) {
++            EXPECT_CALL(*mDisplayColorProfile, getBestColorMode(target, oemIntent, _, _, _))
++                    .WillOnce(DoAll(SetArgPointee<2>(target), SetArgPointee<3>(mode),
++                                    SetArgPointee<4>(supported ? oemIntent : normalIntent)));
++        } else {
++            EXPECT_CALL(*mDisplayColorProfile, getBestColorMode(_, oemIntent, _, _, _)).Times(0);
++        }
++        const auto expected = eligible && supported
++                ? ColorProfile{mode, target, oemIntent, 42}
++                : ColorProfile{mode, target, normalIntent};
++        EXPECT_CALL(mOutput, setColorProfile(ColorProfileEq(expected)));
++        mOutput.updateColorProfile(mRefreshArgs);
++        EXPECT_EQ(eligible && !supported ? 1 : 0, extension.rejected);
++    }
++};
++
++TEST_F(OutputUpdateColorProfileTest_CachedHlgPolicy, legacyHlgUsesSupportedOemIntent) {
++    verifyPolicy(ui::Dataspace::BT2020_HLG, true, false, true);
++}
++TEST_F(OutputUpdateColorProfileTest_CachedHlgPolicy, ituHlgUsesSupportedOemIntent) {
++    verifyPolicy(ui::Dataspace::BT2020_ITU_HLG, true, false, true);
++}
++TEST_F(OutputUpdateColorProfileTest_CachedHlgPolicy, unsupportedIntentIsRejected) {
++    verifyPolicy(ui::Dataspace::BT2020_HLG, true, false, false);
++}
++TEST_F(OutputUpdateColorProfileTest_CachedHlgPolicy, cachedHlgDoesNotOverridePq) {
++    verifyPolicy(ui::Dataspace::BT2020_PQ, true, false, true);
++}
++TEST_F(OutputUpdateColorProfileTest_CachedHlgPolicy, cachedHlgDoesNotOverrideNativeHdr) {
++    verifyPolicy(ui::Dataspace::BT2020_HLG, false, false, true);
++}
++TEST_F(OutputUpdateColorProfileTest_CachedHlgPolicy, cachedHlgDoesNotOverrideClientToneMapping) {
++    verifyPolicy(ui::Dataspace::BT2020_HLG, true, true, true);
++}
++TEST_F(OutputUpdateColorProfileTest_CachedHlgPolicy, cachedHlgDoesNotOverrideForcedClientStack) {
++    verifyPolicy(ui::Dataspace::BT2020_HLG, true, false, true, true);
++}
++
+ struct OutputUpdateColorProfileTest_GetBestColorModeResultBecomesSetProfile
+       : public OutputUpdateColorProfileTest {
+     OutputUpdateColorProfileTest_GetBestColorModeResultBecomesSetProfile() {
+diff --git a/services/surfaceflinger/DisplayHardware/HWComposer.cpp b/services/surfaceflinger/DisplayHardware/HWComposer.cpp
+index ee4a203e5a79f2d10723202d3cfb19b5177c9625..c5ae0809d6c63a1bb23599b70f79766483cbe3c5 100644
+--- a/services/surfaceflinger/DisplayHardware/HWComposer.cpp
++++ b/services/surfaceflinger/DisplayHardware/HWComposer.cpp
+@@ -29,6 +29,7 @@
+ #include <android-base/properties.h>
+ #include <common/trace.h>
+ #include <compositionengine/Output.h>
++#include <compositionengine/DisplayColorExtension.h>
+ #include <compositionengine/OutputLayer.h>
+ #include <compositionengine/impl/OutputLayerCompositionState.h>
+ #include <ftl/concat.h>
+@@ -704,17 +705,36 @@ ftl::Future<status_t> HWComposer::setPowerMode(PhysicalDisplayId displayId, hal:
+         setVsyncEnabled(displayId, hal::Vsync::DISABLE);
+     }
+ 
++    const auto reportPowerMode = [displayId, requestedMode = mode](hal::PowerMode attemptedMode,
++                                                                  hal::Error error) {
++        auto& extension = compositionengine::getDisplayColorExtension();
++        if (!extension.isEnabled()) return;
++        const auto translate = [](hal::PowerMode power) {
++            using ColorPower = compositionengine::DisplayColorPowerMode;
++            switch (power) {
++                case hal::PowerMode::OFF: return ColorPower::Off;
++                case hal::PowerMode::ON: return ColorPower::On;
++                case hal::PowerMode::DOZE: return ColorPower::Doze;
++                case hal::PowerMode::DOZE_SUSPEND: return ColorPower::DozeSuspend;
++                default: return ColorPower::Unknown;
++            }
++        };
++        extension.onPowerMode(displayId, translate(requestedMode), translate(attemptedMode),
++                              error == hal::Error::NONE);
++    };
++
+     const auto& displayData = mDisplayData[displayId];
+     const auto& hwcDisplay = displayData.hwcDisplay;
+     switch (mode) {
+         case hal::PowerMode::OFF:
+         case hal::PowerMode::ON: {
+             ALOGV("setPowerMode: Calling HWC %s", to_string(mode).c_str());
+-            return hwcDisplay->setPowerMode(mode).then([mode, displayId](auto error) -> status_t {
++            return hwcDisplay->setPowerMode(mode).then([mode, displayId, reportPowerMode](auto error) -> status_t {
+                 if (error != hal::Error::NONE) {
+                     LOG_HWC_ERROR(("setPowerMode(" + to_string(mode) + ")").c_str(), error,
+                                   displayId);
+                 }
++                reportPowerMode(mode, error);
+                 return NO_ERROR;
+             });
+         }
+@@ -732,13 +752,15 @@ ftl::Future<status_t> HWComposer::setPowerMode(PhysicalDisplayId displayId, hal:
+ 
+             return hwcDisplay->setPowerMode(mode).then(
+                     [displayId, mode, hwcDisplay,
+-                     queryDozeError](hal::Error error) -> ftl::Future<status_t> {
++                     queryDozeError, reportPowerMode](hal::Error error) -> ftl::Future<status_t> {
+                         if (error == hal::Error::NONE) {
++                            reportPowerMode(mode, error);
+                             return ftl::yield<status_t>(NO_ERROR);
+                         }
+                         LOG_HWC_ERROR(("setPowerMode(" + to_string(mode) + ")").c_str(), error,
+                                       displayId);
+                         if (queryDozeError != hal::Error::NO_RESOURCES) {
++                            reportPowerMode(mode, error);
+                             return ftl::yield<status_t>(NO_ERROR);
+                         }
+ 
+@@ -748,10 +770,11 @@ ftl::Future<status_t> HWComposer::setPowerMode(PhysicalDisplayId displayId, hal:
+                         ALOGD("%s: failed to set %s to %s. Trying again with ON", __func__,
+                               to_string(displayId).c_str(), to_string(mode).c_str());
+                         return hwcDisplay->setPowerMode(hal::PowerMode::ON)
+-                                .then([displayId](hal::Error error) -> status_t {
++                                .then([displayId, reportPowerMode](hal::Error error) -> status_t {
+                                     if (error != hal::Error::NONE) {
+                                         LOG_HWC_ERROR("setPowerMode(ON)", error, displayId);
+                                     }
++                                    reportPowerMode(hal::PowerMode::ON, error);
+                                     return NO_ERROR;
+                                 });
+                     });
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index 9128394aa18b24846745d673566117732774fb07..06bcd7b8c743f67197caafe4dbb4a1e69476d98d 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -49,6 +49,7 @@
+ #include <compositionengine/CompositionRefreshArgs.h>
+ #include <compositionengine/Display.h>
+ #include <compositionengine/DisplayColorProfile.h>
++#include <compositionengine/DisplayColorExtension.h>
+ #include <compositionengine/DisplayColorProfileCreationArgs.h>
+ #include <compositionengine/DisplayCreationArgs.h>
+ #include <compositionengine/LayerFECompositionState.h>
+@@ -1078,6 +1079,19 @@ void SurfaceFlinger::init() FTL_FAKE_GUARD(kMainThreadContext) {
+ 
+     mPowerAdvisor->init();
+ 
++    // This tree builds libutils with ANDROID_UTILS_REF_BASE_DISABLE_IMPLICIT_CONSTRUCTION,
++    // so the raw-pointer wp constructor does not exist.
++    const wp<SurfaceFlinger> weakThis = wp<SurfaceFlinger>::fromExisting(this);
++    compositionengine::getDisplayColorExtension().setInvalidateCallback([weakThis] {
++        // Device callbacks run off the main thread. Schedule before touching
++        // SF state rather than invoking scheduleRepaint on a Binder worker.
++        if (const auto sf = weakThis.promote()) {
++            static_cast<void>(sf->mScheduler->schedule([weakThis] {
++                if (const auto sf = weakThis.promote()) sf->scheduleRepaint();
++            }));
++        }
++    });
++
+     if (base::GetBoolProperty("service.sf.prime_shader_cache"s, true)) {
+         constexpr const char* kWhence = "primeCache";
+         setSchedFifo(false, kWhence);
+@@ -4406,6 +4420,11 @@ sp<DisplayDevice> SurfaceFlinger::setupNewDisplayDeviceInternal(
+                 compositionDisplay->getDisplayIdVariant().and_then(asPhysicalDisplayId)) {
+         const auto physicalId = *physicalIdOpt;
+ 
++        const bool internal = mPhysicalDisplays.get(physicalId)
++                                      .transform(&PhysicalDisplay::isInternal)
++                                      .value_or(false);
++        compositionengine::getDisplayColorExtension().onDisplayConnected(physicalId, internal);
++
+         creationArgs.isPrimary = physicalId == getPrimaryDisplayIdLocked();
+         creationArgs.refreshRateSelector =
+                 FTL_FAKE_GUARD(kMainThreadContext,

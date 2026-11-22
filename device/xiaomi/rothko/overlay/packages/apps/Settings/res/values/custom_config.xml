@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rothko exposes native 60/90/120/144 Hz modes in DisplayManager.
+         PixelOS Settings uses config_show_advanced_refresh_rate instead of
+         LineageOS's config_show_{min,peak}_refresh_rate_switch. -->
+    <bool name="config_show_advanced_refresh_rate" translatable="false">true</bool>
+
+    <!-- The stock face HAL is convenience-strength and does not enforce gaze/attention. -->
+    <bool name="config_face_attention_supported">false</bool>
+
+    <!-- The stock face HAL owns the camera and renders a 480 by 640 preview. -->
+    <bool name="config_face_enroll_hal_owns_camera">true</bool>
+    <integer name="face_preview_width">480</integer>
+    <integer name="face_preview_height">640</integer>
+</resources>

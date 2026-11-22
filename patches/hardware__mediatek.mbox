@@ -1,0 +1,208 @@
+From 503cd9692f175c8391227000542c73042b0bf219 Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Sat, 14 Nov 2026 00:51:04 +0800
+Subject: [PATCH] rothko: port hardware/mediatek integration to Android 17
+
+Carry the final 23.2 device integration delta onto the official 24.0 tree.
+Old upstream base: 68f9be72a32bca66e7c63d69e9739b18f13c8b48
+Recorded device baseline: 43572e2342b9cb9b37f4e3d8dce44d7c8152f15b
+New upstream target: 32bd412433ef0d58c3484769d9789987407627fc
+
+Three-way tree integration and whitespace checks passed. Compilation and
+24.0 device validation are pending. Historical reverted changes are
+represented by their final net effect. The project migration record
+LINEAGE_24_MIGRATION_20261114.zh-CN.md tracks companion repository pins.
+---
+ aidl/thermal/Thermal.cpp        | 30 ++++++++++++++++++++++--------
+ aidl/thermal/Thermal.h          |  8 ++++++--
+ aidl/thermal/thermal-helper.cpp | 23 ++++++++++++++++++++++-
+ aidl/thermal/thermal-helper.h   |  2 +-
+ 4 files changed, 51 insertions(+), 12 deletions(-)
+
+diff --git a/aidl/thermal/Thermal.cpp b/aidl/thermal/Thermal.cpp
+index bd98e46ba491ba7bccef6a55264eddfb45fbec80..2a8276c663a99b4d6412cc813c0b6759cabaa214 100644
+--- a/aidl/thermal/Thermal.cpp
++++ b/aidl/thermal/Thermal.cpp
+@@ -49,6 +49,12 @@ Thermal::Thermal(const std::shared_ptr<ThermalHelper> &helper) {
+     thermal_helper_ = helper;
+ }
+ 
++Thermal::~Thermal() {
++    // Queued snapshots use the helper; watcher callbacks use the subscription state.
++    looper_.stop();
++    thermal_helper_.reset();
++}
++
+ ndk::ScopedAStatus Thermal::getTemperatures(std::vector<Temperature> *_aidl_return) {
+     return getFilteredTemperatures(false, TemperatureType::UNKNOWN, _aidl_return);
+ }
+@@ -183,7 +189,8 @@ ndk::ScopedAStatus Thermal::registerThermalChangedCallback(
+             std::lock_guard<std::mutex> _lock(thermal_callback_mutex_);
+             auto it = std::find_if(callbacks_.begin(), callbacks_.end(),
+                                    [&](const CallbackSetting &cc) {
+-                                       return interfacesEqual(c.callback, cc.callback);
++                                       return interfacesEqual(c.callback, cc.callback) &&
++                                              c.registration_token == cc.registration_token;
+                                    });
+             if (it != callbacks_.end()) {
+                 if (AIBinder_isAlive(c.callback->asBinder().get())) {
+@@ -889,24 +896,31 @@ void Thermal::Looper::addEvent(const Thermal::Looper::Event &e) {
+ }
+ 
+ Thermal::Looper::~Looper() {
++    stop();
++}
++
++void Thermal::Looper::stop() {
+     {
+         std::unique_lock<std::mutex> lock(mutex_);
+         aborted_ = true;
+     }
+     cv_.notify_one();
+-    thread_.join();
++    if (thread_.joinable()) {
++        thread_.join();
++    }
+ }
+ 
+ void Thermal::Looper::loop() {
+-    while (!aborted_) {
++    while (true) {
+         std::unique_lock<std::mutex> lock(mutex_);
+         cv_.wait(lock, [&] { return aborted_ || !events_.empty(); });
+-        if (!aborted_ && !events_.empty()) {
+-            Event event = events_.front();
+-            events_.pop();
+-            lock.unlock();
+-            event.handler();
++        if (aborted_) {
++            return;
+         }
++        Event event = events_.front();
++        events_.pop();
++        lock.unlock();
++        event.handler();
+     }
+ }
+ 
+diff --git a/aidl/thermal/Thermal.h b/aidl/thermal/Thermal.h
+index d77d9b336580711af0d2b77632f594f94bb825ce..54d17215e178934fb20823f6c4cdb9971beb5e12 100644
+--- a/aidl/thermal/Thermal.h
++++ b/aidl/thermal/Thermal.h
+@@ -8,6 +8,7 @@
+ 
+ #include <aidl/android/hardware/thermal/BnThermal.h>
+ 
++#include <memory>
+ #include <mutex>
+ #include <thread>
+ 
+@@ -26,6 +27,8 @@ struct CallbackSetting {
+     std::shared_ptr<IThermalChangedCallback> callback;
+     bool is_filter_type;
+     TemperatureType type;
++    // Distinguish queued notifications from later registrations of the same callback.
++    std::shared_ptr<const char> registration_token = std::make_shared<const char>(0);
+ };
+ 
+ struct CoolingDeviceCallbackSetting {
+@@ -41,7 +44,7 @@ class Thermal : public BnThermal {
+   public:
+     Thermal();
+     explicit Thermal(const std::shared_ptr<ThermalHelper> &helper);
+-    ~Thermal() = default;
++    ~Thermal();
+     ndk::ScopedAStatus getTemperatures(std::vector<Temperature> *_aidl_return) override;
+     ndk::ScopedAStatus getTemperaturesWithType(TemperatureType type,
+                                                std::vector<Temperature> *_aidl_return) override;
+@@ -87,6 +90,7 @@ class Thermal : public BnThermal {
+             thread_ = std::thread([&] { loop(); });
+         }
+         ~Looper();
++        void stop();
+ 
+         void addEvent(const Event &e);
+ 
+@@ -94,8 +98,8 @@ class Thermal : public BnThermal {
+         std::condition_variable cv_;
+         std::queue<Event> events_;
+         std::mutex mutex_;
++        bool aborted_ = false;
+         std::thread thread_;
+-        bool aborted_;
+ 
+         void loop();
+     };
+diff --git a/aidl/thermal/thermal-helper.cpp b/aidl/thermal/thermal-helper.cpp
+index 7f5874ae05f3b5fc1fd95d4acec73ad0e79509a3..d2fdb2d4799e19f48cff09d175fd5eb80408ec06 100644
+--- a/aidl/thermal/thermal-helper.cpp
++++ b/aidl/thermal/thermal-helper.cpp
+@@ -9,11 +9,13 @@
+ 
+ #include <android-base/file.h>
+ #include <android-base/logging.h>
++#include <android-base/parsedouble.h>
+ #include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <android-base/strings.h>
+ #include <utils/Trace.h>
+ 
++#include <algorithm>
+ #include <set>
+ #include <sstream>
+ #include <vector>
+@@ -426,6 +428,15 @@ ThermalHelperImpl::ThermalHelperImpl(const NotificationCallback &cb)
+     }
+ }
+ 
++ThermalHelperImpl::~ThermalHelperImpl() {
++    if (thermal_watcher_ != nullptr) {
++        // Stop the callback on the owner thread before destroying sensor state.
++        thermal_watcher_->requestExit();
++        thermal_watcher_->wake();
++        thermal_watcher_->requestExitAndWait();
++    }
++}
++
+ bool getThermalZoneTypeById(int tz_id, std::string *type) {
+     std::string tz_type;
+     std::string path =
+@@ -1485,7 +1496,13 @@ SensorReadStatus ThermalHelperImpl::readThermalSensor(
+             LOG(ERROR) << "failed to read sensor: " << sensor_name << " zone: " << sensor_info.zone_name;
+             return SensorReadStatus::ERROR;
+         }
+-        *temp = std::atof(::android::base::Trim(file_reading).c_str());
++        float reading;
++        if (!::android::base::ParseFloat(::android::base::Trim(file_reading), &reading) ||
++            !std::isfinite(reading)) {
++            LOG(ERROR) << "Invalid temperature reading for sensor: " << sensor_name;
++            return SensorReadStatus::ERROR;
++        }
++        *temp = reading;
+     } else {
+         const auto &linked_sensors_size = sensor_info.virtual_sensor_info->linked_sensors.size();
+         std::vector<bool> count_threshold_counted(linked_sensors_size, false);
+@@ -1728,6 +1745,10 @@ std::chrono::milliseconds ThermalHelperImpl::thermalWatcherCallbackFunc(
+         }
+ 
+         const auto ret = readTemperature(name_status_pair.first, &temp, force_no_cache);
++        if (ret != SensorReadStatus::OKAY) {
++            // Keep polling even if every monitored sensor failed or is still collecting.
++            min_sleep_ms = std::min(min_sleep_ms, kMinPollIntervalMs);
++        }
+         if (ret == SensorReadStatus::ERROR) {
+             LOG(ERROR) << __func__
+                        << ": error reading temperature for sensor: " << name_status_pair.first;
+diff --git a/aidl/thermal/thermal-helper.h b/aidl/thermal/thermal-helper.h
+index f68ff8e43187d9e93451310e414af0c79d1e561d..55f2f1773afbe189651e2c90dc286198b69b8982 100644
+--- a/aidl/thermal/thermal-helper.h
++++ b/aidl/thermal/thermal-helper.h
+@@ -118,7 +118,7 @@ class ThermalHelper {
+ class ThermalHelperImpl : public ThermalHelper {
+   public:
+     explicit ThermalHelperImpl(const NotificationCallback &cb);
+-    ~ThermalHelperImpl() override = default;
++    ~ThermalHelperImpl() override;
+ 
+     bool fillCurrentTemperatures(bool filterType, bool filterCallback, TemperatureType type,
+                                  std::vector<Temperature> *temperatures) override;

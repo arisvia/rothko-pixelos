@@ -1,0 +1,101 @@
+{
+  "scope": "Per-file fixes justified by normal ELF checks and verified providers. The device-owned cppcose compatibility wrapper preserves the removed EdDSA overload. Runtime and C++ layout remain unverified.",
+  "references": [
+    "https://github.com/mt6897-devs/device_xiaomi_duchamp/blob/lineage-23.2/extract-files.py",
+    "https://github.com/degas-developers/android_device_xiaomi_degas/blob/lineage-23.2/extract-files.py",
+    "https://android.googlesource.com/platform/system/keymaster/+/ec8df6d5da89e191aa704bcecd11699336224d19"
+  ],
+  "files": {
+    "vendor/lib64/mt6989/lib3a.ae.stat.so": {
+      "add_needed": [
+        "liblog.so"
+      ],
+      "reason": "Unresolved __android_log_vprint, exported by current liblog; stock DT_NEEDED omits liblog. Same dependency correction is used by duchamp/degas."
+    },
+    "vendor/lib64/libMiPhotoFilter.so": {
+      "clear_symbol_versions": [
+        "AHardwareBuffer_allocate",
+        "AHardwareBuffer_describe",
+        "AHardwareBuffer_isSupported",
+        "AHardwareBuffer_lockPlanes",
+        "AHardwareBuffer_release",
+        "AHardwareBuffer_unlock"
+      ],
+      "reason": "Exact observed LIBNATIVEWINDOW imports; current LLNDK vendor stub exports these same names unversioned. Use the established duchamp/degas extract-utils method, limited to rothko failures."
+    },
+    "vendor/lib64/libaaa_afassist_V2.so": {
+      "add_needed": [
+        "libc++_shared.so"
+      ],
+      "reason": "Unresolved std::__ndk1 chrono imports are present in the already selected original ODM libc++_shared.so, not platform std::__1 libc++. Add the actual provider explicitly."
+    },
+    "vendor/lib64/libaaa_afassistctrl.so": {
+      "add_needed": [
+        "libc++_shared.so"
+      ],
+      "reason": "Unresolved std::__ndk1 chrono imports are present in the already selected original ODM libc++_shared.so, not platform std::__1 libc++. Add the actual provider explicitly."
+    },
+    "vendor/lib64/libcameraopt.so": {
+      "add_needed": [
+        "libprocessgroup_shim.so"
+      ],
+      "reason": "The original VNDK34 processgroup exports the plain-C SetTaskProfiles; current source uses the C++ entry. Reuse the existing Lineage compat forwarding shim, also used by degas 23.2."
+    },
+    "odm/lib64/libwa_widelens_undistort.so": {
+      "clear_symbol_versions": [
+        "AHardwareBuffer_allocate",
+        "AHardwareBuffer_describe",
+        "AHardwareBuffer_lock",
+        "AHardwareBuffer_release",
+        "AHardwareBuffer_unlock"
+      ],
+      "reason": "Exact observed LIBNATIVEWINDOW imports; current LLNDK vendor stub exports these same names unversioned. Use the established duchamp/degas extract-utils method, limited to rothko failures."
+    },
+    "odm/lib64/libTrueSight.so": {
+      "clear_symbol_versions": [
+        "AHardwareBuffer_allocate",
+        "AHardwareBuffer_describe",
+        "AHardwareBuffer_lock",
+        "AHardwareBuffer_lockPlanes",
+        "AHardwareBuffer_release",
+        "AHardwareBuffer_unlock"
+      ],
+      "reason": "Exact observed LIBNATIVEWINDOW imports; current LLNDK vendor stub exports these same names unversioned. Use the established duchamp/degas extract-utils method, limited to rothko failures."
+    },
+    "odm/lib64/libAncHumanVideoBokehV4.so": {
+      "clear_symbol_versions": [
+        "AHardwareBuffer_allocate",
+        "AHardwareBuffer_describe",
+        "AHardwareBuffer_lock",
+        "AHardwareBuffer_release",
+        "AHardwareBuffer_unlock"
+      ],
+      "reason": "Image retry 01 exact LIBNATIVEWINDOW failures; same names exported by current unversioned vendor LLNDK stub. Established extract-utils correction; preserve executable bytes and all other symbol/version records."
+    },
+    "vendor/lib64/mt6989/libneuralnetworks_sl_driver_mtk_prebuilt.so": {
+      "clear_symbol_versions": [
+        "AHardwareBuffer_allocate",
+        "AHardwareBuffer_createFromHandle",
+        "AHardwareBuffer_describe",
+        "AHardwareBuffer_getNativeHandle",
+        "AHardwareBuffer_lock",
+        "AHardwareBuffer_release",
+        "AHardwareBuffer_unlock"
+      ],
+      "reason": "Image retry 01 exact LIBNATIVEWINDOW failures; same names exported by current unversioned vendor LLNDK stub. Established extract-utils correction; preserve executable bytes and all other symbol/version records."
+    },
+    "vendor/lib64/libarmnn_ndk.mtk.vndk.so": {
+      "add_needed": [
+        "liblog.so"
+      ],
+      "reason": "After isolated SONAME correction, normal checker reports __android_log_print and __android_log_write. Current liblog exports both; stock DT_NEEDED omits liblog. Evidence: libarmnn-soname-only-check.log."
+    },
+    "vendor/lib64/libkeymint_remote_prov_support-rothko.so": {
+      "add_needed": [
+        "libcppcose_rothko_compat.so"
+      ],
+      "reason": "Attempt 22 normal ELF check found the removed three-bytevec constructCoseSign1 overload. Device shim forwards exactly the former empty-protected-map EDDSA call to the current five-argument API, per system/keymaster ec8df6d.",
+      "preserve_section_order": true
+    }
+  }
+}

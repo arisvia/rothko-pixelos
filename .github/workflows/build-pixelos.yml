@@ -1,0 +1,252 @@
+name: Build PixelOS seventeen (rothko)
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Workflow stage to run"
+        type: choice
+        required: true
+        default: "check-308"
+        options:
+          - check-308
+          - sync-and-patch
+          - extract-only
+          - build-only
+          - full-build
+      build_variant:
+        description: "Android build variant"
+        type: choice
+        required: true
+        default: "userdebug"
+        options:
+          - userdebug
+          - user
+      build_target:
+        description: "Make target (pixelos = flashable OTA zip; images = partitions + check-vintf-all + sepolicy_test)"
+        type: choice
+        required: true
+        default: "pixelos"
+        options:
+          - pixelos
+          - images
+      hash_mode:
+        description: "Stock input hash policy (relaxed = OS3.0.308.0.WNNCNXM with binary fixup checks; strict = OS3.0.307.0.WNNCNXM)"
+        type: choice
+        required: true
+        default: "relaxed"
+        options:
+          - relaxed
+          - strict
+      with_stock_metoknlp:
+        description: "Enable stock Xiaomi MetokNLP instead of Pixel GMS network location"
+        type: boolean
+        required: false
+        default: false
+      source_dir:
+        description: "PixelOS source directory on native WSL2 ext4 filesystem"
+        type: string
+        required: false
+        default: "~/pixelos"
+      out_dir:
+        description: "Optional external OUT_DIR (leave empty for <source_dir>/out)"
+        type: string
+        required: false
+        default: ""
+      stock_root:
+        description: "Unpacked HyperOS stock directory (dump/, artifacts/, images/, bt-lib64/)"
+        type: string
+        required: false
+        default: "~/rothko-stock-308"
+      fastboot_input:
+        description: "Optional HyperOS fastboot .tgz or images/ path (auto-unpacks into stock_root if dump/ is absent)"
+        type: string
+        required: false
+        default: ""
+      jobs:
+        description: "Parallel compile jobs (-j)"
+        type: string
+        required: false
+        default: "8"
+
+concurrency:
+  group: rothko-pixelos-wsl2
+  cancel-in-progress: false
+
+env:
+  SOONG_GOMEMLIMIT: "22GiB"
+  NINJA_HIGHMEM_NUM_JOBS: "4"
+  USE_CCACHE: "1"
+  CCACHE_EXEC: "/usr/bin/ccache"
+
+jobs:
+  pixelos:
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Checkout rothko-pixelos repository
+        uses: actions/checkout@v4
+
+      - name: Resolve paths & check environment
+        id: cfg
+        shell: bash
+        run: |
+          set -euo pipefail
+          expand_path() {
+            local p="$1"
+            if [[ "${p}" == "~" ]]; then
+              echo "${HOME}"
+            elif [[ "${p}" == "~/"* ]]; then
+              echo "${HOME}/${p#~/}"
+            else
+              echo "${p}"
+            fi
+          }
+          SOURCE_DIR="$(expand_path "${{ inputs.source_dir }}")"
+          STOCK_ROOT="$(expand_path "${{ inputs.stock_root }}")"
+          OUT_DIR_VAL="$(expand_path "${{ inputs.out_dir }}")"
+          FASTBOOT_IN="$(expand_path "${{ inputs.fastboot_input }}")"
+
+          echo "source_dir=${SOURCE_DIR}" >> "$GITHUB_OUTPUT"
+          echo "stock_root=${STOCK_ROOT}" >> "$GITHUB_OUTPUT"
+          echo "out_dir=${OUT_DIR_VAL}" >> "$GITHUB_OUTPUT"
+          echo "fastboot_input=${FASTBOOT_IN}" >> "$GITHUB_OUTPUT"
+
+          echo "Action:      ${{ inputs.action }}"
+          echo "Variant:     ${{ inputs.build_variant }}"
+          echo "Target:      ${{ inputs.build_target }}"
+          echo "Hash mode:   ${{ inputs.hash_mode }}"
+          echo "Source dir:  ${SOURCE_DIR}"
+          echo "Stock root:  ${STOCK_ROOT}"
+          echo "Out dir:     ${OUT_DIR_VAL:-<default>}"
+          free -h
+          df -h "${HOME}"
+
+      - name: Unpack HyperOS fastboot package (if needed)
+        if: inputs.action == 'check-308' || inputs.action == 'extract-only' || inputs.action == 'full-build'
+        shell: bash
+        run: |
+          set -euo pipefail
+          STOCK_ROOT="${{ steps.cfg.outputs.stock_root }}"
+          FASTBOOT_IN="${{ steps.cfg.outputs.fastboot_input }}"
+          if [[ -d "${STOCK_ROOT}/dump" && -d "${STOCK_ROOT}/artifacts" && -d "${STOCK_ROOT}/bt-lib64" ]]; then
+            echo "Found existing unpacked stock root at ${STOCK_ROOT}; skipping unpack."
+            exit 0
+          fi
+          if [[ -z "${FASTBOOT_IN}" ]]; then
+            echo "ERROR: ${STOCK_ROOT} is not unpacked yet and fastboot_input was not provided." >&2
+            echo "Either run scripts/unpack-hyperos.sh locally first, or pass fastboot_input." >&2
+            exit 1
+          fi
+          bash scripts/unpack-hyperos.sh --input "${FASTBOOT_IN}" --output "${STOCK_ROOT}"
+
+      - name: Run 308 vs 307 firmware diff & binary fixup dry-run
+        if: inputs.action == 'check-308'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          python3 scripts/check-308-diff.py \
+            --stock-root "${{ steps.cfg.outputs.stock_root }}" \
+            --json-out reports/check-308-report.json \
+            --markdown-out reports/check-308-report.md \
+            --fail-on-fixup-error
+
+      - name: Upload check-308 report artifact
+        if: inputs.action == 'check-308' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-308-report-${{ github.run_number }}
+          path: reports/
+          if-no-files-found: ignore
+
+      - name: Sync PixelOS seventeen source & install local manifest
+        if: inputs.action == 'sync-and-patch' || inputs.action == 'full-build'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_DIR="${{ steps.cfg.outputs.source_dir }}"
+          mkdir -p "${SOURCE_DIR}"
+          if [[ ! -d "${SOURCE_DIR}/.repo" ]]; then
+            echo "==> Initializing PixelOS seventeen repo..."
+            (cd "${SOURCE_DIR}" && repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs)
+          fi
+          mkdir -p "${SOURCE_DIR}/.repo/local_manifests"
+          cp -f local_manifests/rothko.xml "${SOURCE_DIR}/.repo/local_manifests/rothko.xml"
+          echo "==> Syncing PixelOS source tree..."
+          (cd "${SOURCE_DIR}" && repo sync -c --no-clone-bundle --no-tags --force-sync -j4)
+
+      - name: Stage rothko device/vendor/kernel trees
+        if: inputs.action == 'sync-and-patch' || inputs.action == 'extract-only' || inputs.action == 'build-only' || inputs.action == 'full-build'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/stage-rothko-trees.py --source-root "${{ steps.cfg.outputs.source_dir }}"
+
+      - name: Apply 14 PixelOS platform patches
+        if: inputs.action == 'sync-and-patch' || inputs.action == 'full-build'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/apply-pixelos-patches.py --source-root "${{ steps.cfg.outputs.source_dir }}"
+
+      - name: Verify platform patches are applied (build-only)
+        if: inputs.action == 'build-only'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/apply-pixelos-patches.py --source-root "${{ steps.cfg.outputs.source_dir }}" --require-applied
+
+      - name: Reconstruct local proprietary, kernel & LHDC inputs
+        if: inputs.action == 'extract-only' || inputs.action == 'full-build'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare-local-inputs.py \
+            --source-root "${{ steps.cfg.outputs.source_dir }}" \
+            --stock-root "${{ steps.cfg.outputs.stock_root }}" \
+            --hash-mode "${{ inputs.hash_mode }}"
+
+      - name: Build PixelOS seventeen for rothko
+        if: inputs.action == 'build-only' || inputs.action == 'full-build'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_DIR="${{ steps.cfg.outputs.source_dir }}"
+          OUT_DIR_VAL="${{ steps.cfg.outputs.out_dir }}"
+          VARIANT="${{ inputs.build_variant }}"
+          TARGET="${{ inputs.build_target }}"
+          JOBS="${{ inputs.jobs }}"
+
+          if [[ -n "${OUT_DIR_VAL}" ]]; then
+            export OUT_DIR="${OUT_DIR_VAL}"
+            mkdir -p "${OUT_DIR}"
+          fi
+          if [[ "${{ inputs.with_stock_metoknlp }}" == "true" ]]; then
+            export WITH_STOCK_METOKNLP=true
+          fi
+
+          cd "${SOURCE_DIR}"
+          set +u
+          source build/envsetup.sh
+          breakfast rothko "${VARIANT}"
+          set -u
+
+          if [[ "${TARGET}" == "pixelos" ]]; then
+            m -j"${JOBS}" pixelos
+          else
+            m -j"${JOBS}" \
+              bootimage initbootimage vendorbootimage \
+              systemimage systemextimage productimage vendorimage odmimage \
+              system_dlkmimage vendor_dlkmimage odm_dlkmimage \
+              vbmetasystemimage vbmetavendorimage vbmetaimage \
+              check-vintf-all sepolicy_test
+          fi
+
+          OUT_PRODUCT="${OUT_DIR:-${SOURCE_DIR}/out}/target/product/rothko"
+          {
+            echo "## Build Complete (\`${TARGET}\` / \`${VARIANT}\`)"
+            echo ""
+            echo "Output directory: \`${OUT_PRODUCT}\`"
+            echo ""
+            ls -lh "${OUT_PRODUCT}"/PixelOS_*.zip "${OUT_PRODUCT}"/*.img 2>/dev/null || true
+          } >> "$GITHUB_STEP_SUMMARY"

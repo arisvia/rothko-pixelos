@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- Repositories required by Redmi K70 Ultra (rothko, MT6989) that are not
+       included in PixelOS-AOSP/android_manifest (seventeen). Pinned to the
+       exact Xiaomi-MT6989-OSS lineageos-24.0 base revisions so the platform
+       patches for hardware/mediatek and device/mediatek/sepolicy_vndr apply
+       cleanly. -->
+  <remote name="rothko-github" fetch="https://github.com/" />
+
+  <project path="device/mediatek/sepolicy_vndr"
+           name="LineageOS/android_device_mediatek_sepolicy_vndr"
+           remote="rothko-github"
+           revision="d76ed9b3f512decbb68f6641db86230aa595996e" />
+
+  <project path="hardware/mediatek"
+           name="LineageOS/android_hardware_mediatek"
+           remote="rothko-github"
+           revision="32bd412433ef0d58c3484769d9789987407627fc" />
+
+  <project path="hardware/xiaomi"
+           name="LineageOS/android_hardware_xiaomi"
+           remote="rothko-github"
+           revision="fb0a2d51c741b4a6af3acc76a337aa4f3d7f9977" />
+</manifest>

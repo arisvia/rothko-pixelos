@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+
+vendor.xiaomi.hw.touchfeature.ITouchFeature/default u:object_r:hal_touchfeature_xiaomi_service:s0
+
+vendor.xiaomi.hardware.displayfeature_aidl.IDisplayFeature/default u:object_r:hal_displayfeature_xiaomi_service:s0
+vendor.xiaomi.hardware.aidlbgservice.IBGService/default u:object_r:hal_aidlbgservice_service:s0
+
+vendor.novatek.hardware.visdisplaysrv.IVisdisplaysrv/default u:object_r:hal_visdisplaysrv_service:s0
+
+vendor.xiaomi.sensor.citsensorservice.ICitSensorService/default u:object_r:vendor_hal_citsensorservice_xiaomi_service:s0
+
+vendor.xiaomi.hardware.fingerprintextension.IXiaomiFingerprint/default u:object_r:vendor_fingerprint_ext_service:s0
+com.fingerprints.extension3.IFingerprintSensorTest/default u:object_r:vendor_fingerprint_ext_service:s0
+com.fingerprints.extension3.IFingerprintNavigation/default u:object_r:vendor_fingerprint_ext_service:s0
+vendor.xiaomi.hardware.fx.tunnel.IMiFxTunnel/default u:object_r:vendor_fingerprint_ext_service:s0
+
+vendor.xiaomi.rothko.display.color.IRothkoDisplayColor/default u:object_r:hal_livedisplay_rothko_private_service:s0
+vendor.xiaomi.rothko.display.brightness.IRothkoBrightness/default u:object_r:rothko_brightness_service:s0
+vendor.xiaomi.rothko.display.brightness.IRothkoDozeBrightness/default u:object_r:rothko_brightness_service:s0
+
+vendor.tms.tmsnfc_aidl.ITmsNfc/default u:object_r:tmsnfc_aidl_service:s0
+
+vendor.xiaomi.hardware.batteryantiaging.IBatteryAntiAging/default u:object_r:hal_batteryantiaging_service:s0
+vendor.mediatek.hardware.camera.isphal.IISPModule/internal/1 u:object_r:mtk_hal_isphal_service:s0

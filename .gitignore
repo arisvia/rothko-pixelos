@@ -1,0 +1,26 @@
+# Python & editor caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local build, reports, and extracted proprietary payloads (NEVER commit stock binaries)
+/out/
+/reports/
+/private-inputs/
+/stock/
+device/xiaomi/rothko/prebuilts/ims/bin/
+device/xiaomi/rothko/prebuilts/ims/framework/
+device/xiaomi/rothko/prebuilts/ims/lib64/
+device/xiaomi/rothko/prebuilts/ims/*.apk
+device/xiaomi/rothko/prebuilts/audio/*.so
+device/xiaomi/rothko/prebuilts/modem/md/
+vendor/xiaomi/rothko/proprietary/
+vendor/xiaomi/rothko/reproduction-report.json
+kernel-extraction/Image.lz4
+kernel-extraction/dtbo.img
+kernel-extraction/kernel.config
+kernel-extraction/dtb/
+kernel-extraction/vendor_ramdisk/
+kernel-extraction/vendor_dlkm/
+kernel-extraction/system_dlkm/
+kernel-extraction/extraction-report.json

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<carrier_config_list>
+    <!-- OS3.0.307 cust_features.xml uses these four-bar RSRP display thresholds.
+         Keep the platform measurement, validity checks and level calculation. -->
+    <carrier_config>
+        <int-array name="lte_rsrp_thresholds_int_array" num="4">
+            <item value="-140" />
+            <item value="-120" />
+            <item value="-115" />
+            <item value="-105" />
+        </int-array>
+        <int-array name="5g_nr_ssrsrp_thresholds_int_array" num="4">
+            <item value="-140" />
+            <item value="-120" />
+            <item value="-115" />
+            <item value="-105" />
+        </int-array>
+    </carrier_config>
+    <!-- Stock MIUI translates these generic SIM SPNs to the mainland operator names.
+         Match the SPN as well as carrier ID to preserve branded/MVNO names. -->
+    <carrier_config cid="1435" spn="CMCC|China Mobile|中国移动">
+        <boolean name="carrier_name_override_bool" value="true" />
+        <string name="carrier_name_string">中国移动</string>
+    </carrier_config>
+    <carrier_config cid="1436" spn="China Unicom|中国联通">
+        <boolean name="carrier_name_override_bool" value="true" />
+        <string name="carrier_name_string">中国联通</string>
+    </carrier_config>
+    <!-- A 46001 Unicom SIM can load and cache its config before a SIM name is available. -->
+    <carrier_config cid="1436" mcc="460" mnc="01" spn="null">
+        <boolean name="carrier_name_override_bool" value="true" />
+        <string name="carrier_name_string">中国联通</string>
+    </carrier_config>
+    <carrier_config cid="2237" spn="China Telecom|CT|CHN-CT|中国电信">
+        <boolean name="carrier_name_override_bool" value="true" />
+        <string name="carrier_name_string">中国电信</string>
+    </carrier_config>
+    <!-- These stock Telecom PLMNs have no entry in the current carrier ID database. -->
+    <carrier_config mcc="460" mnc="05" spn="China Telecom|CT|CHN-CT|中国电信">
+        <boolean name="carrier_name_override_bool" value="true" />
+        <string name="carrier_name_string">中国电信</string>
+    </carrier_config>
+    <carrier_config mcc="460" mnc="59" spn="China Telecom|CT|CHN-CT|中国电信">
+        <boolean name="carrier_name_override_bool" value="true" />
+        <string name="carrier_name_string">中国电信</string>
+    </carrier_config>
+    <!-- Stock Broadnet identities use SIM MCC/MNC because no carrier ID is defined. -->
+    <carrier_config mcc="460" mnc="13" spn="China Broadnet|CBN|中国广电">
+        <boolean name="carrier_name_override_bool" value="true" />
+        <string name="carrier_name_string">中国广电</string>
+    </carrier_config>
+    <carrier_config mcc="460" mnc="15" spn="China Broadnet|CBN|中国广电">
+        <boolean name="carrier_name_override_bool" value="true" />
+        <string name="carrier_name_string">中国广电</string>
+    </carrier_config>
+</carrier_config_list>

@@ -1,0 +1,205 @@
+{
+  "target_rom": "PixelOS seventeen (Android 17)",
+  "upstream_source": "Xiaomi-MT6989-OSS/rothko-lineage-integration@lineageos-24.0",
+  "upstream_state": "lineageos-24.0-20261119-release-source",
+  "apply_method": "git am --3way",
+  "active_series": 14,
+  "repositories": [
+    {
+      "path": "build/soong",
+      "file": "build__soong.mbox",
+      "bytes": 6409,
+      "sha256": "47bd9a687de967f805a9c4174739ed3e74b1e6d7b876d64ac213af9bd00ab390",
+      "local_commits": 2,
+      "upstream_lineage_base": "a528a88bd553d2a449ad9338a3e944b89a164971",
+      "upstream_lineage_head": "ebf9c8f2b2f80eacf173bed725f9f241d7f48b0a",
+      "commit_subjects": [
+        "rothko: port build/soong integration to Android 17",
+        "packaging: select filesystem image variants before native"
+      ]
+    },
+    {
+      "path": "frameworks/av",
+      "file": "frameworks__av.mbox",
+      "bytes": 44402,
+      "sha256": "6d63ff205414d8593bedf33e51f7f100da4acb6ce0c0cf1bfa07f82bca36c76e",
+      "local_commits": 1,
+      "upstream_lineage_base": "1c5914737a1a89d0c5b3e52e8289019eab3f8cbf",
+      "upstream_lineage_head": "76fa43f540991b4d864e002ee4df9375b57fbca4",
+      "commit_subjects": [
+        "rothko: port frameworks/av integration to Android 17"
+      ]
+    },
+    {
+      "path": "bionic",
+      "file": "bionic.mbox",
+      "bytes": 1321,
+      "sha256": "13e4f05868e93949c45ab03f124f855524814048a6e187c58c2e659266ed8864",
+      "local_commits": 1,
+      "upstream_lineage_base": "ff3bb041547924ac1a7504e4b3bd3ea18169ca2f",
+      "upstream_lineage_head": "4dea34a5e04635de73913d8157c138058736c10c",
+      "commit_subjects": [
+        "rothko: port bionic integration to Android 17"
+      ]
+    },
+    {
+      "path": "hardware/mediatek",
+      "file": "hardware__mediatek.mbox",
+      "bytes": 8242,
+      "sha256": "f52fd5ae187c0a659b16d4db5b680fd5bbf7f0ab1176dba93ea422302885e5f8",
+      "local_commits": 1,
+      "upstream_lineage_base": "32bd412433ef0d58c3484769d9789987407627fc",
+      "upstream_lineage_head": "503cd9692f175c8391227000542c73042b0bf219",
+      "commit_subjects": [
+        "rothko: port hardware/mediatek integration to Android 17"
+      ]
+    },
+    {
+      "path": "device/mediatek/sepolicy_vndr",
+      "file": "device__mediatek__sepolicy_vndr.mbox",
+      "bytes": 1746,
+      "sha256": "d3f57f425b50c6a3f7de411718e73a6ffc70cc78fc9f14aaaa42f33c698da19a",
+      "local_commits": 1,
+      "upstream_lineage_base": "d76ed9b3f512decbb68f6641db86230aa595996e",
+      "upstream_lineage_head": "31b02c0a21c597529930f4319699c6e137600565",
+      "commit_subjects": [
+        "rothko: port device/mediatek/sepolicy_vndr integration to"
+      ]
+    },
+    {
+      "path": "frameworks/base",
+      "file": "frameworks__base.mbox",
+      "bytes": 192657,
+      "sha256": "c872fa2f1481a6ee15574ed36290a87a6b242bbe8f088886a2f2b3d351015812",
+      "local_commits": 6,
+      "upstream_lineage_base": "22de88b7b8eb979c816669c7963dee66ae4953cd",
+      "upstream_lineage_head": "5b6ca2cc5b1e8b5187889a93def3bb9cbb2fa4b4",
+      "commit_subjects": [
+        "rothko: adapt frameworks/base integration to Android 17",
+        "display: restore the device brightness reason Javadoc",
+        "rothko: keep UDFPS overlay-hidden event outside SDK API",
+        "SystemUI: recover AOD drawing on the next scheduled clock",
+        "SystemUI: use the upstream AOD clock tick delivery",
+        "SystemUI: allow AOD sensor buckets to confirm dimming"
+      ]
+    },
+    {
+      "path": "frameworks/native",
+      "file": "frameworks__native.mbox",
+      "bytes": 37670,
+      "sha256": "2ded26cdfbb7ac121aac5ccc7118fce970e45fa759e0e80ae9af1313b662f820",
+      "local_commits": 1,
+      "upstream_lineage_base": "a96adf2c6e62dbb22299cd83bbb9ea4bc569e985",
+      "upstream_lineage_head": "388492a6a1e0a22bff45a54ef797271a4400036e",
+      "commit_subjects": [
+        "rothko: adapt frameworks/native integration to Android 17"
+      ]
+    },
+    {
+      "path": "hardware/interfaces",
+      "file": "hardware__interfaces.mbox",
+      "bytes": 7798,
+      "sha256": "0d928b104d788588b4cbfd46db3effd1f053347730c73afec3ff87e21b0badc2",
+      "local_commits": 3,
+      "upstream_lineage_base": "a0221f11248a924532444fc7de85d41998b9fe1e",
+      "upstream_lineage_head": "b9832f79b852e161eee2ca7c050429f0a5f16d1c",
+      "commit_subjects": [
+        "rothko: adapt hardware/interfaces integration to Android",
+        "rothko: supply graphics enum headers to camera client",
+        "rothko: exclude provider-only CameraModule from NDK"
+      ]
+    },
+    {
+      "path": "external/wpa_supplicant_8",
+      "file": "external__wpa_supplicant_8.mbox",
+      "bytes": 2483,
+      "sha256": "772cadea8240cf3f644887acf36f8d8bf603ae2e9205c72cd7f1df2ed43fb75a",
+      "local_commits": 1,
+      "upstream_lineage_base": "4d70ee052a9f65038a24ec7ea2f2bb3f92b17277",
+      "upstream_lineage_head": "ce2669ce8cabe6de1baca873aac2fcdae35167b7",
+      "commit_subjects": [
+        "rothko: adapt external/wpa_supplicant_8 integration to"
+      ]
+    },
+    {
+      "path": "packages/modules/Bluetooth",
+      "file": "packages__modules__Bluetooth.mbox",
+      "bytes": 352688,
+      "sha256": "55cbe3e5b23441d2cdd3b3f479416aa5def0177676b77c4f3558733081cbe8af",
+      "local_commits": 6,
+      "upstream_lineage_base": "0a8ed94208f86cf0fc036b35841fac43ee84c770",
+      "upstream_lineage_head": "b20dda8625e7f3b7c901066d8751a39d54784c29",
+      "commit_subjects": [
+        "rothko: adapt packages/modules/Bluetooth integration to",
+        "Bluetooth: align V3 header integration with upstream V5",
+        "Bluetooth: handle LHDC V3 source and sink in exhaustive",
+        "Bluetooth: complete LHDC V3 native adapter migration to",
+        "Bluetooth: isolate OEM V3 quote headers from the upstream",
+        "LE Audio: fall back after controller rejects asymmetric"
+      ]
+    },
+    {
+      "path": "packages/apps/Settings",
+      "file": "packages__apps__Settings.mbox",
+      "bytes": 77715,
+      "sha256": "28e4a925de8d3257c85cdbb17aef6dbbb7291055bb246072574e337c65b774fe",
+      "local_commits": 2,
+      "upstream_lineage_base": "31b1a9f1cab9638bc6af9f4e6412fbf3b3a7947a",
+      "upstream_lineage_head": "0820511d18c9c978042f72547196c5c4797968f2",
+      "commit_subjects": [
+        "rothko: adapt packages/apps/Settings integration to",
+        "Settings: allow twilight schedule to start without a"
+      ],
+      "pixelos_notes": "Stripped src/com/android/settings/display/ColorMode* and tests/unit/src/com/android/settings/display/ColorMode* diffs (LineageHardwareManager / PartsList dependencies not present in PixelOS); retained LHDC Bluetooth UI, FaceFeatureProviderImpl cache fallback, and DarkModeSchedule twilight fix."
+    },
+    {
+      "path": "tools/extract-utils",
+      "file": "tools__extract-utils.mbox",
+      "bytes": 1165,
+      "sha256": "810f62dc77394fe606836a383c865e997d8a7a1d551dc04a9dd7e42216e66668",
+      "local_commits": 1,
+      "upstream_lineage_base": "78ba5d58c4b06712e18bb387a2a72eac8fbc8d70",
+      "upstream_lineage_head": "2a9076e1cfd0fd938351bca169fa3a186e30b63a",
+      "commit_subjects": [
+        "extract_utils: preserve explicit module names for ETC"
+      ]
+    },
+    {
+      "path": "system/tools/hidl",
+      "file": "system__tools__hidl.mbox",
+      "bytes": 1502,
+      "sha256": "5b4c990d82e83c1906aeee54c71b90802d89dece5aa1c51b9fea63057f18a029",
+      "local_commits": 1,
+      "upstream_lineage_base": "5d0e05e6535fea94a674a359102bdd42944714f4",
+      "upstream_lineage_head": "8a522e37db8485848b30ad4dd89452d737fc2a18",
+      "commit_subjects": [
+        "hidl: permit the retired displayservice 1.0 ABI for device"
+      ]
+    },
+    {
+      "path": "vendor/apn",
+      "file": "vendor__apn.mbox",
+      "bytes": 4495,
+      "sha256": "72991cddb2a4070fcaa675fb54cff085936200bb4f44d964b9e63c39c89eb37d",
+      "local_commits": 2,
+      "upstream_lineage_base": "2842825e44b5ad6e247467bd7a16c1d8bf80407f",
+      "upstream_lineage_head": "4fd659975e1176fd247f295c3279ff857402d660",
+      "commit_subjects": [
+        "apn: allow devices to supply their own APN installation",
+        "apn: select a device source while retaining the common"
+      ]
+    }
+  ],
+  "skipped_series": [
+    {
+      "path": "lineage-sdk",
+      "upstream_file": "lineage-sdk.mbox",
+      "reason": "PixelOS does not ship lineage-sdk"
+    },
+    {
+      "path": "packages/apps/LineageParts",
+      "upstream_file": "packages__apps__LineageParts.mbox",
+      "reason": "PixelOS does not ship packages/apps/LineageParts"
+    }
+  ]
+}

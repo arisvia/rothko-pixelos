@@ -1,0 +1,31 @@
+From 31b02c0a21c597529930f4319699c6e137600565 Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Sat, 14 Nov 2026 00:51:04 +0800
+Subject: [PATCH] rothko: port device/mediatek/sepolicy_vndr integration to
+ Android 17
+
+Carry the final 23.2 device integration delta onto the official 24.0 tree.
+Old upstream base: b1c50f4903504168e7bd0e32b44c72d139d38d09
+Recorded device baseline: 56b019fd89b226200f023ea9c38b0679ef4cea69
+New upstream target: d76ed9b3f512decbb68f6641db86230aa595996e
+
+Three-way tree integration and whitespace checks passed. Compilation and
+24.0 device validation are pending. Historical reverted changes are
+represented by their final net effect. The project migration record
+LINEAGE_24_MIGRATION_20261114.zh-CN.md tracks companion repository pins.
+---
+ base/vendor/service_contexts | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/base/vendor/service_contexts b/base/vendor/service_contexts
+index 718a249ed1c0d83ea83eaea915dcf4fecec4fe5c..65ba2d9bee0b3082c575fc547a56d91f04ce5cae 100644
+--- a/base/vendor/service_contexts
++++ b/base/vendor/service_contexts
+@@ -32,7 +32,6 @@ vendor.mediatek.hardware.apuware.utils.IApuwareUtils/default u:object_r:hal_neur
+ vendor.mediatek.hardware.camera.aovservice.IAovService/default u:object_r:hal_camera_service:s0
+ vendor.mediatek.hardware.camera.atms.IATMs/default u:object_r:hal_camera_service:s0
+ vendor.mediatek.hardware.camera.bgservice.IBGService/default u:object_r:hal_camera_service:s0
+-vendor.mediatek.hardware.camera.isphal.IISPModule/internal/1 u:object_r:hal_camera_service:s0
+ vendor.mediatek.hardware.camera.postproc.IPostDevice/default u:object_r:hal_camera_service:s0
+ vendor.mediatek.hardware.camera.uievent.IUIEvent/default u:object_r:hal_camera_service:s0
+ 

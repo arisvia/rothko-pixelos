@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <bool name="config_udfpsReportOverlayLifecycle">true</bool>
+    <bool name="doze_display_state_supported">true</bool>
+    <!-- Stock MTK HWC exposes SUSPEND; preserve the standard stable-AOD power state. -->
+    <bool name="doze_suspend_display_state_supported">true</bool>
+    <!-- Present the actual AOD window before releasing the native DRAW wake lock. -->
+    <bool name="doze_present_before_suspend">true</bool>
+    <!-- The panel supports a real 60 Hz mode; cap the keyguard/doze window there. -->
+    <integer name="config_keyguardMaxRefreshRate">60</integer>
+    <!-- Stock MIUIAod subscribes to wake-up sensor type 33171029. Its values
+         are OEM AOD states, not the generic NIGHT/LOW/HIGH/SUN buckets. -->
+    <string name="doze_brightness_sensor_type" translatable="false">xiaomi.sensor.aod</string>
+    <!-- Stock AOD uses a 10-second dimming confirmation. Apply it only to ordinary low light
+         (5), which can appear briefly on relight. Sustained darkness (3) is already confirmed. -->
+    <integer-array name="config_doze_brightness_sensor_to_dimming_delay">
+        <item>0</item>
+        <item>0</item>
+        <item>0</item>
+        <item>0</item>
+        <item>0</item>
+        <item>10000</item>
+    </integer-array>
+    <integer-array name="config_doze_brightness_sensor_to_scrim_opacity">
+        <item>-1</item>
+        <item>-1</item>
+        <item>-1</item>
+        <item>0</item>
+        <item>0</item>
+        <item>0</item>
+    </integer-array>
+    <integer-array name="config_doze_brightness_sensor_to_wallpaper_scrim_opacity">
+        <item>-1</item>
+        <item>-1</item>
+        <item>-1</item>
+        <item>0</item>
+        <item>0</item>
+        <item>0</item>
+    </integer-array>
+</resources>

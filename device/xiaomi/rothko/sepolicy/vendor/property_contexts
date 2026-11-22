@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+
+vendor.touchfeature.                   u:object_r:vendor_touchfeature_prop:s0 prefix
+ro.vendor.touchfeature.type            u:object_r:vendor_touchfeature_prop:s0 exact int
+persist.vendor.touchfeature.           u:object_r:vendor_touchfeature_prop:s0 prefix
+persist.vendor.hostprocess.waterproof  u:object_r:vendor_touch_hostprocess_prop:s0 exact
+persist.vendor.hostprocess.glovestatus  u:object_r:vendor_touch_hostprocess_prop:s0 exact
+persist.vendor.hostprocess.filmstatus   u:object_r:vendor_touch_hostprocess_prop:s0 exact
+ro.vendor.touch.touchscheduler.enable  u:object_r:vendor_touchfeature_prop:s0 exact bool
+
+# Exact stock runtime properties, not a writable blanket display prefix.
+vendor.displayfeature.entry.enable u:object_r:vendor_displayfeature_runtime_prop:s0 exact
+vendor.display.panel.calibration.status u:object_r:vendor_displayfeature_runtime_prop:s0 exact
+persist.vendor.max.brightness u:object_r:vendor_displayfeature_runtime_prop:s0 exact
+persist.vendor.ntc.flag u:object_r:vendor_display_ntc_prop:s0 exact bool
+
+# Stock fingerprint property namespaces used by the original service.
+ro.hardware.fp. u:object_r:vendor_fp_prop:s0 prefix
+persist.vendor.sys.fp. u:object_r:vendor_fp_prop:s0 prefix
+vendor.fps_hal. u:object_r:vendor_fp_prop:s0 prefix
+persist.vendor.goodix. u:object_r:vendor_fp_prop:s0 prefix
+vendor.panel.touch_vendor u:object_r:vendor_fp_prop:s0 exact
+ro.vendor.display.fod_monitor_default_fps u:object_r:vendor_fp_prop:s0 exact int
+
+# Stock miface namespace; startup is the original read-only vendor property.
+vendor.miface. u:object_r:vendor_miface_prop:s0 prefix
+ro.vendor.miface. u:object_r:vendor_miface_prop:s0 prefix
+persist.vendor.miface. u:object_r:vendor_miface_prop:s0 prefix
+
+# Exact stock NFC capability and firmware-update namespaces.
+vendor.nfc. u:object_r:vendor_nfc_prop:s0 prefix
+ro.vendor.nfc. u:object_r:vendor_nfc_prop:s0 prefix
+ro.vendor.se. u:object_r:vendor_nfc_prop:s0 prefix
+vendor.tms.nfc. u:object_r:vendor_tms_nfc_prop:s0 prefix
+
+persist.vendor.batteryantiaging u:object_r:vendor_batteryantiaging_prop:s0 exact string
+
+ro.odm.mm.vibrator.sys_path u:object_r:vendor_rothko_vibrator_prop:s0 exact string
+ro.odm.mm.vibrator.diff_f0 u:object_r:vendor_rothko_vibrator_prop:s0 exact int
+ro.odm.mm.vibrator.si_sys_path u:object_r:vendor_rothko_vibrator_prop:s0 exact string

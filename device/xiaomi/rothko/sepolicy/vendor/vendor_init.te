@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Stock rc creates only these THP data directories and adjusts touch-node DAC.
+allow vendor_init vendor_data_touchreport_file:dir create_dir_perms;
+allow vendor_init vendor_bsp_touch_log_file:dir create_dir_perms;
+allow vendor_init touchfeature_device:chr_file setattr;
+allow vendor_init sysfs_touch_hostprocess:file setattr;
+allow vendor_init sysfs_touch_suspend:file setattr;
+allow vendor_init { proc_tp_file proc_tp_selftest proc_tp_lockdown }:file setattr;
+allow vendor_init sysfs_touch_hostprocess:file w_file_perms;
+
+# Restored stock FOD properties are loaded from /vendor/build.prop by vendor init.
+set_prop(vendor_init, vendor_fp_prop)
+
+# Both stock touch properties are set by vendor init actions.
+set_prop(vendor_init, vendor_touchfeature_prop)
+
+# Original ODM display.rc already creates this non-calibration directory.
+allow vendor_init vendor_display_runtime_data_file:dir create_dir_perms;
+allow vendor_init sysfs_displayfeature_control:file setattr;
+
+# Only the original Novatek init chmod action on its dedicated SPI node.
+allow vendor_init nvt_device:chr_file setattr;
+
+# Stock NFC service state and the TMS secure-element VTP cache.
+allow vendor_init secure_element_vendor_data_file:dir create_dir_perms;
+set_prop(vendor_init, vendor_nfc_prop)
+set_prop(vendor_init, vendor_tms_nfc_prop)
+
+# The ODM build properties select the stock vibrator's calibrated RTP bank.
+set_prop(vendor_init, vendor_rothko_vibrator_prop)

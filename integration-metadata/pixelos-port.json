@@ -1,0 +1,36 @@
+{
+  "device": "rothko",
+  "model": "Redmi K70 Ultra (2407FRK8EC)",
+  "soc": "MT6989 (Dimensity 9300+)",
+  "target_rom": "PixelOS",
+  "target_branch": "seventeen",
+  "android_version": "17",
+  "upstream_baseline_firmware": "OS3.0.307.0.WNNCNXM",
+  "target_user_firmware": "OS3.0.308.0.WNNCNXM",
+  "upstream_org": "Xiaomi-MT6989-OSS",
+  "upstream_branch": "lineageos-24.0",
+  "local_manifest_pins": {
+    "device/mediatek/sepolicy_vndr": "d76ed9b3f512decbb68f6641db86230aa595996e",
+    "hardware/mediatek": "32bd412433ef0d58c3484769d9789987407627fc",
+    "hardware/xiaomi": "fb0a2d51c741b4a6af3acc76a337aa4f3d7f9977"
+  },
+  "excluded_cn_gms_paths": [
+    "product/etc/permissions/cn.google.services.xml",
+    "product/priv-app/GmsCore/GmsCore.apk",
+    "product/priv-app/GooglePlayServicesUpdater/GooglePlayServicesUpdater.apk",
+    "system_ext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk"
+  ],
+  "excluded_cn_gms_modules": [
+    "GmsCore",
+    "GooglePlayServicesUpdater",
+    "GoogleServicesFramework"
+  ],
+  "lhdc_headers_repo": "https://github.com/EvoX-LHDC/external_liblhdc.git",
+  "lhdc_headers_commit": "7add548047836e7ee711babb8cd138751ac69654",
+  "lhdc_stock_libs": [
+    "liblhdc.so",
+    "liblhdcBT_enc.so",
+    "liblhdcv5.so",
+    "liblhdcv5BT_enc.so"
+  ]
+}

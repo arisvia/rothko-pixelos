@@ -1,0 +1,87 @@
+# Copyright (C) 2026 The LineageOS Project
+# SPDX-License-Identifier: Apache-2.0
+
+# MT6375 supply and wakeup labels match rothko OS3.0.307.0 stock genfscon.
+# BMS and charge-pump paths were resolved on the same device; health requires
+# sysfs_batteryinfo for the files it reads (platform hal_health.te).
+genfscon sysfs /devices/platform/11d02000.i2c/i2c-5/5-0034/11d02000.i2c:mt6375@34:mtk-gauge/power_supply/ u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/platform/11d02000.i2c/i2c-5/5-0034/11d02000.i2c:mt6375@34:chg/power_supply/ u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/platform/11d02000.i2c/i2c-5/5-0034/11d02000.i2c:mt6375@34:mtk-gauge/power_supply/battery/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/11d02000.i2c/i2c-5/5-0034/11d02000.i2c:mt6375@34:chg/power_supply/primary_chg/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/11281000.i2c/i2c-11/11-0055/power_supply/bms u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/platform/11280000.i2c/i2c-10/10-006e/power_supply/cp_master u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/platform/11280000.i2c/i2c-10/10-006f/power_supply/cp_slave u:object_r:sysfs_batteryinfo:s0
+# The stock PD authentication daemon uses the Charging_Adapter class nodes.
+genfscon sysfs /devices/platform/pd-adapter/Charging_Adapter/pd_adapter u:object_r:sysfs_usbpd_device:s0
+genfscon sysfs /devices/platform/pd-adapter/Charging_Adapter/pd_adapter/pdo1 u:object_r:sysfs_rothko_pd_source_cap:s0
+genfscon sysfs /devices/platform/pd-adapter/Charging_Adapter/pd_adapter/pdo2 u:object_r:sysfs_rothko_pd_source_cap:s0
+genfscon sysfs /devices/platform/pd-adapter/Charging_Adapter/pd_adapter/pdo3 u:object_r:sysfs_rothko_pd_source_cap:s0
+genfscon sysfs /devices/platform/pd-adapter/Charging_Adapter/pd_adapter/pdo4 u:object_r:sysfs_rothko_pd_source_cap:s0
+genfscon sysfs /devices/platform/pd-adapter/Charging_Adapter/pd_adapter/pdo5 u:object_r:sysfs_rothko_pd_source_cap:s0
+genfscon sysfs /devices/platform/pd-adapter/Charging_Adapter/pd_adapter/pdo6 u:object_r:sysfs_rothko_pd_source_cap:s0
+genfscon sysfs /devices/platform/pd-adapter/Charging_Adapter/pd_adapter/pdo7 u:object_r:sysfs_rothko_pd_source_cap:s0
+# Exact authentication endpoints used by the packaged batterysecret on rothko.
+genfscon sysfs /devices/platform/11281000.i2c/i2c-11/11-0055/verify_digest u:object_r:sysfs_rothko_battery_digest:s0
+genfscon sysfs /devices/platform/rt-pd-manager/typec/port0/data_role u:object_r:sysfs_rothko_pd_data_role:s0
+
+# Exact stock THP control-node classifications. Parent remains generic sysfs.
+genfscon sysfs /devices/virtual/touch/touch_dev/abnormal_event u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/clicktouch_raw u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/enable_touch_delta u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/enable_touch_raw u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/suspend_state u:object_r:sysfs_touch_suspend:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_active_status u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_doze_analysis u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_finger_status u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_ic_buffer u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_irq_no u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_sensor_ctrl u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_cmd u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_cmd_ready u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_disconnect_detect u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_disconnect_result u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_disconnect_type u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_downthd u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_dump u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_dump_data u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_freq_num u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_ic_cmd u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_ic_cmd_data u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_islandthd u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_mem_notify u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_movethd u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_noisefilter u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_preset_point u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_rx_num u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_smooth u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_testmode u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_testresult u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_tx_num u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_upthd u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_x_resolution u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/touch_thp_y_resolution u:object_r:sysfs_touch_hostprocess:s0
+genfscon sysfs /devices/virtual/touch/touch_dev/update_rawdata u:object_r:sysfs_touch_hostprocess:s0
+genfscon proc /tp_selftest u:object_r:proc_tp_selftest:s0
+genfscon proc /tp_selftest_1 u:object_r:proc_tp_selftest:s0
+genfscon proc /tp_hal_version u:object_r:proc_tp_file:s0
+genfscon proc /tp_fw_version u:object_r:proc_tp_file:s0
+genfscon proc /tp_lockdown_info u:object_r:proc_tp_lockdown:s0
+
+genfscon proc /stpbt u:object_r:proc_stpbt:s0
+
+# Stock TMS NFC controller identity node used by the HAL and framework.
+genfscon sysfs /devices/platform/11d01000.i2c/i2c-3/3-0028/chip_name u:object_r:sysfs_chip_name:s0
+
+# Real paths verified on rothko; disp_count is the only writable sysfs node.
+genfscon sysfs /devices/virtual/mi_display/disp_feature/disp-DSI-0 u:object_r:sysfs_displayfeature:s0
+genfscon sysfs /devices/virtual/mi_display/disp_feature/disp-DSI-0/disp_count u:object_r:sysfs_displayfeature_control:s0
+
+# Original FOD press-state sysfs node.
+genfscon sysfs /devices/virtual/touch/touch_dev/fod_press_status u:object_r:sysfs_tp_fodstatus:s0
+
+genfscon sysfs /devices/platform/11d02000.i2c/i2c-5/5-0034/11d02000.i2c:mt6375@34:mtk-gauge/power_supply/battery/smart_batt u:object_r:sysfs_rothko_antiaging_control:s0
+genfscon sysfs /devices/platform/11d02000.i2c/i2c-5/5-0034/11d02000.i2c:mt6375@34:mtk-gauge/power_supply/battery/smart_fv u:object_r:sysfs_rothko_antiaging_control:s0
+
+# Resolved f0_value targets of the stock AWINIC and SI vibrator paths.
+genfscon sysfs /devices/platform/11d00000.i2c/i2c-1/1-005a/f0_value u:object_r:sysfs_rothko_vibrator_f0:s0
+genfscon sysfs /devices/platform/11d00000.i2c/i2c-1/1-006b/f0_value u:object_r:sysfs_rothko_vibrator_f0:s0

@@ -1,0 +1,993 @@
+From 76fa43f540991b4d864e002ee4df9375b57fbca4 Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Sat, 14 Nov 2026 00:51:04 +0800
+Subject: [PATCH] rothko: port frameworks/av integration to Android 17
+
+Carry the final 23.2 device integration delta onto the official 24.0 tree.
+Old upstream base: b6b36c1fdb3c6ffced822a054fbf035b544f0de2
+Recorded device baseline: eca3bbce373b1652c35d587cc1e19ae9f4392ace
+New upstream target: 1c5914737a1a89d0c5b3e52e8289019eab3f8cbf
+
+Three-way tree integration and whitespace checks passed. Compilation and
+24.0 device validation are pending. Historical reverted changes are
+represented by their final net effect. The project migration record
+LINEAGE_24_MIGRATION_20261114.zh-CN.md tracks companion repository pins.
+---
+ camera/ndk/Android.bp                         | 30 +++++--
+ camera/ndk/NdkCameraCaptureSession.cpp        |  6 +-
+ camera/ndk/NdkCameraCaptureSession.inc        |  2 +-
+ camera/ndk/NdkCameraDevice.cpp                | 10 +--
+ camera/ndk/NdkCaptureRequest.cpp              |  2 +-
+ camera/ndk/impl/ACameraCaptureSession.cpp     |  2 +-
+ camera/ndk/impl/ACameraCaptureSession.h       | 20 +++--
+ camera/ndk/impl/ACameraCaptureSession.inc     |  2 +-
+ camera/ndk/impl/ACaptureRequest.h             |  4 +
+ .../include/camera/NdkCameraCaptureSession.h  | 10 +--
+ camera/ndk/include/camera/NdkCameraDevice.h   | 10 +--
+ .../ndk/include/camera/NdkCameraWindowType.h  |  7 ++
+ camera/ndk/include/camera/NdkCaptureRequest.h |  2 +-
+ .../impl/ACameraCaptureSessionVendor.h        | 66 +++++++++++++++
+ camera/ndk/ndk_vendor/impl/ACameraDevice.cpp  | 68 ++++++++++------
+ camera/ndk/ndk_vendor/impl/ACameraDevice.h    |  6 +-
+ .../ndk_vendor/impl/ACameraDeviceVendor.inc   |  2 +-
+ .../ndk_vendor/impl/ACaptureRequestVendor.h   | 37 +++++++++
+ camera/ndk/ndk_vendor/impl/utils.cpp          | 81 +++++++++++++++++++
+ camera/ndk/ndk_vendor/impl/utils.h            | 65 ++++++++++++++-
+ .../device3/Camera3StreamInterface.h          |  2 +-
+ 21 files changed, 366 insertions(+), 68 deletions(-)
+ create mode 100644 camera/ndk/ndk_vendor/impl/ACameraCaptureSessionVendor.h
+ create mode 100644 camera/ndk/ndk_vendor/impl/ACaptureRequestVendor.h
+
+diff --git a/camera/ndk/Android.bp b/camera/ndk/Android.bp
+index 7ae825e6a66cde4bde91cff5b8adef4bad5ec5eb..b8b7699b97cfa725df58ad99f45ae6eb12f6359f 100644
+--- a/camera/ndk/Android.bp
++++ b/camera/ndk/Android.bp
+@@ -117,8 +117,8 @@ cc_library_shared {
+     version_script: "libcamera2ndk.map.txt",
+ }
+ 
+-cc_library_shared {
+-    name: "libcamera2ndk_vendor",
++cc_defaults {
++    name: "libcamera2ndk_vendor_defaults",
+     vendor: true,
+     srcs: [
+         "NdkCameraCaptureSession.cpp",
+@@ -164,14 +164,34 @@ cc_library_shared {
+         "libstagefright_foundation",
+         "libutils",
+     ],
++    // TODO: jchowdhary@, use header_libs instead b/131165718
++    include_dirs: [
++        "system/media/private/camera/include",
++    ],
++}
++
++cc_library_shared {
++    name: "libcamera2ndk_vendor",
++    defaults: ["libcamera2ndk_vendor_defaults"],
+     static_libs: [
+         "android.hardware.camera.common@1.0-helper",
+         "libaidlcommonsupport",
+         "libarect",
+     ],
+-    // TODO: jchowdhary@, use header_libs instead b/131165718
+-    include_dirs: [
+-        "system/media/private/camera/include",
++}
++
++// Device variant: the client does not need the provider-side gralloc importer,
++// which is the only consumer of a second graphics.common version in this graph.
++cc_library_shared {
++    name: "libcamera2ndk_vendor_rothko",
++    defaults: ["libcamera2ndk_vendor_defaults"],
++    stem: "libcamera2ndk_vendor-rothko",
++    // The stock face HAL passes A14 HIDL window tokens, not ANativeWindow pointers.
++    cflags: ["-DROTHKO_LEGACY_CAMERA_WINDOW_HANDLE"],
++    static_libs: [
++        "android.hardware.camera.common-helper_nogralloc",
++        "libaidlcommonsupport",
++        "libarect",
+     ],
+ }
+ 
+diff --git a/camera/ndk/NdkCameraCaptureSession.cpp b/camera/ndk/NdkCameraCaptureSession.cpp
+index 06ee714eba84fed28f6dd82b1f681bba03b0b2e4..40de27562c83ae765697c6bf6ef9d97637517e06 100644
+--- a/camera/ndk/NdkCameraCaptureSession.cpp
++++ b/camera/ndk/NdkCameraCaptureSession.cpp
+@@ -180,7 +180,7 @@ EXPORT
+ camera_status_t ACameraCaptureSessionShared_startStreaming(
+     ACameraCaptureSession* session,
+     /*optional*/ACameraCaptureSession_captureCallbacksV2* callbacks,
+-    int numOutputWindows, ANativeWindow** windows,
++    int numOutputWindows, ACameraWindowType** windows,
+     /*optional*/int* captureSequenceId) {
+     ATRACE_CALL();
+     return startStreamingTemplate(session, callbacks, numOutputWindows, windows,
+@@ -191,7 +191,7 @@ EXPORT
+ camera_status_t ACameraCaptureSessionShared_logicalCamera_startStreaming(
+     ACameraCaptureSession* session,
+     /*optional*/ACameraCaptureSession_logicalCamera_captureCallbacksV2* callbacks,
+-    int numOutputWindows, ANativeWindow** windows,
++    int numOutputWindows, ACameraWindowType** windows,
+     /*optional*/int* captureSequenceId) {
+     ATRACE_CALL();
+     return  startStreamingTemplate(session, callbacks, numOutputWindows, windows,
+@@ -250,7 +250,7 @@ camera_status_t ACameraCaptureSession_setWindowPreparedCallback(
+ EXPORT
+ camera_status_t ACameraCaptureSession_prepareWindow(
+         ACameraCaptureSession* session,
+-        ANativeWindow *window) {
++        ACameraWindowType *window) {
+     ATRACE_CALL();
+     if (session == nullptr || window == nullptr) {
+         ALOGE("%s: Error: session %p / window %p is null", __FUNCTION__, session, window);
+diff --git a/camera/ndk/NdkCameraCaptureSession.inc b/camera/ndk/NdkCameraCaptureSession.inc
+index 3112735c3956e2c30cb186ce7d4d95533ef64eb5..2f1087b7b6c641c2b5783a97bae7fcd00d120163 100644
+--- a/camera/ndk/NdkCameraCaptureSession.inc
++++ b/camera/ndk/NdkCameraCaptureSession.inc
+@@ -72,7 +72,7 @@ camera_status_t setRepeatingRequestTemplate(
+ template <class CallbackType>
+ camera_status_t startStreamingTemplate(ACameraCaptureSession* session,
+     /*optional*/CallbackType* callbacks,
+-    int numOutputWindows, ANativeWindow** windows,
++    int numOutputWindows, ACameraWindowType** windows,
+     /*optional*/int* captureSequenceId) {
+     ATRACE_CALL();
+     if (session == nullptr || windows == nullptr || numOutputWindows < 1) {
+diff --git a/camera/ndk/NdkCameraDevice.cpp b/camera/ndk/NdkCameraDevice.cpp
+index bc6b87ac7df99eb67e1ac02f72f6e3aef9d6cd9d..f77f930bbd95c4b36bcec3d62fd0a32f42596fb0 100644
+--- a/camera/ndk/NdkCameraDevice.cpp
++++ b/camera/ndk/NdkCameraDevice.cpp
+@@ -130,7 +130,7 @@ void ACaptureSessionOutputContainer_free(ACaptureSessionOutputContainer* contain
+ 
+ EXPORT
+ camera_status_t ACaptureSessionOutput_create(
+-        ANativeWindow* window, /*out*/ACaptureSessionOutput** out) {
++        ACameraWindowType* window, /*out*/ACaptureSessionOutput** out) {
+     ATRACE_CALL();
+     if (window == nullptr || out == nullptr) {
+         ALOGE("%s: Error: bad argument. window %p, out %p",
+@@ -143,7 +143,7 @@ camera_status_t ACaptureSessionOutput_create(
+ 
+ EXPORT
+ camera_status_t ACaptureSessionSharedOutput_create(
+-        ANativeWindow* window, /*out*/ACaptureSessionOutput** out) {
++        ACameraWindowType* window, /*out*/ACaptureSessionOutput** out) {
+     ATRACE_CALL();
+     if (window == nullptr || out == nullptr) {
+         ALOGE("%s: Error: bad argument. window %p, out %p",
+@@ -156,7 +156,7 @@ camera_status_t ACaptureSessionSharedOutput_create(
+ 
+ EXPORT
+ camera_status_t ACaptureSessionPhysicalOutput_create(
+-        ANativeWindow* window, const char* physicalId,
++        ACameraWindowType* window, const char* physicalId,
+         /*out*/ACaptureSessionOutput** out) {
+     ATRACE_CALL();
+     if (window == nullptr || physicalId == nullptr || out == nullptr) {
+@@ -170,7 +170,7 @@ camera_status_t ACaptureSessionPhysicalOutput_create(
+ 
+ EXPORT
+ camera_status_t ACaptureSessionSharedOutput_add(ACaptureSessionOutput *out,
+-        ANativeWindow* window) {
++        ACameraWindowType* window) {
+     ATRACE_CALL();
+     if ((window == nullptr) || (out == nullptr)) {
+         ALOGE("%s: Error: bad argument. window %p, out %p",
+@@ -196,7 +196,7 @@ camera_status_t ACaptureSessionSharedOutput_add(ACaptureSessionOutput *out,
+ 
+ EXPORT
+ camera_status_t ACaptureSessionSharedOutput_remove(ACaptureSessionOutput *out,
+-        ANativeWindow* window) {
++        ACameraWindowType* window) {
+     ATRACE_CALL();
+     if ((window == nullptr) || (out == nullptr)) {
+         ALOGE("%s: Error: bad argument. window %p, out %p",
+diff --git a/camera/ndk/NdkCaptureRequest.cpp b/camera/ndk/NdkCaptureRequest.cpp
+index b851a1d4f291e14d2eb4298cd258a40de8c63711..87de4a9ba39ae5d8f71aa54475f2567488ff1ccd 100644
+--- a/camera/ndk/NdkCaptureRequest.cpp
++++ b/camera/ndk/NdkCaptureRequest.cpp
+@@ -27,7 +27,7 @@
+ 
+ EXPORT
+ camera_status_t ACameraOutputTarget_create(
+-        ANativeWindow* window, ACameraOutputTarget** out) {
++        ACameraWindowType* window, ACameraOutputTarget** out) {
+     ATRACE_CALL();
+     if (window == nullptr) {
+         ALOGE("%s: Error: input window is null", __FUNCTION__);
+diff --git a/camera/ndk/impl/ACameraCaptureSession.cpp b/camera/ndk/impl/ACameraCaptureSession.cpp
+index 8e7264a96a86f31c21654881a101abe7ae0c5908..9d1c564c9cbcfb08b9a86922825185dbe95fbc05 100644
+--- a/camera/ndk/impl/ACameraCaptureSession.cpp
++++ b/camera/ndk/impl/ACameraCaptureSession.cpp
+@@ -178,7 +178,7 @@ camera_status_t ACameraCaptureSession::updateOutputConfiguration(ACaptureSession
+     return ret;
+ }
+ 
+-camera_status_t ACameraCaptureSession::prepare(ANativeWindow* window) {
++camera_status_t ACameraCaptureSession::prepare(ACameraWindowType* window) {
+ #ifdef __ANDROID_VNDK__
+     std::shared_ptr<acam::CameraDevice> dev = getDevicePtr();
+ #else
+diff --git a/camera/ndk/impl/ACameraCaptureSession.h b/camera/ndk/impl/ACameraCaptureSession.h
+index eb13b960886a48cc762e6566ae894b2edba161f2..fa00c4113c833fe0256116d52f00670f1b869ced 100644
+--- a/camera/ndk/impl/ACameraCaptureSession.h
++++ b/camera/ndk/impl/ACameraCaptureSession.h
+@@ -29,8 +29,11 @@
+ 
+ using namespace android;
+ 
++#if defined(__ANDROID_VNDK__) && defined(ROTHKO_LEGACY_CAMERA_WINDOW_HANDLE)
++#include "ndk_vendor/impl/ACameraCaptureSessionVendor.h"
++#else
+ struct ACaptureSessionOutput {
+-    explicit ACaptureSessionOutput(ANativeWindow* window, bool isShared = false,
++    explicit ACaptureSessionOutput(ACameraWindowType* window, bool isShared = false,
+             const char* physicalCameraId = "") :
+             mWindow(window), mIsShared(isShared), mPhysicalCameraId(physicalCameraId) {};
+ 
+@@ -47,27 +50,28 @@ struct ACaptureSessionOutput {
+         return mWindow > other.mWindow;
+     }
+ 
+-    inline bool isWindowEqual(ANativeWindow* window) const {
++    inline bool isWindowEqual(ACameraWindowType* window) const {
+         return mWindow == window;
+     }
+ 
+     // returns true if the window was successfully added, false otherwise.
+-    inline bool addSharedWindow(ANativeWindow* window) {
++    inline bool addSharedWindow(ACameraWindowType* window) {
+         auto ret = mSharedWindows.insert(window);
+         return ret.second;
+     }
+ 
+     // returns the number of elements removed.
+-    inline size_t removeSharedWindow(ANativeWindow* window) {
++    inline size_t removeSharedWindow(ACameraWindowType* window) {
+         return mSharedWindows.erase(window);
+     }
+ 
+-    ANativeWindow* mWindow;
+-    std::set<ANativeWindow*> mSharedWindows;
++    ACameraWindowType* mWindow;
++    std::set<ACameraWindowType*> mSharedWindows;
+     bool           mIsShared;
+     int            mRotation = CAMERA3_STREAM_ROTATION_0;
+     std::string mPhysicalCameraId;
+ };
++#endif
+ 
+ struct ACaptureSessionOutputContainer {
+     std::set<ACaptureSessionOutput> mOutputs;
+@@ -146,13 +150,13 @@ struct ACameraCaptureSession : public RefBase {
+         mPreparedCb.context = context;
+         mPreparedCb.onWindowPrepared = cb;
+     }
+-    camera_status_t prepare(ANativeWindow *window);
++    camera_status_t prepare(ACameraWindowType *window);
+ 
+     ACameraDevice* getDevice();
+ 
+     template<class T>
+     camera_status_t startStreaming(/*optional*/T* callbacks,
+-            int numOutputWindows, ANativeWindow** windows, /*optional*/int* captureSequenceId);
++            int numOutputWindows, ACameraWindowType** windows, /*optional*/int* captureSequenceId);
+ 
+     camera_status_t stopStreaming();
+ 
+diff --git a/camera/ndk/impl/ACameraCaptureSession.inc b/camera/ndk/impl/ACameraCaptureSession.inc
+index 695eb378499fd807c3daac3c79d35bba3d92419c..97295ccdbc041a8daf6449079eb4e0a6af4c0860 100644
+--- a/camera/ndk/impl/ACameraCaptureSession.inc
++++ b/camera/ndk/impl/ACameraCaptureSession.inc
+@@ -82,7 +82,7 @@ camera_status_t ACameraCaptureSession::capture(
+ 
+ template <class T>
+ camera_status_t ACameraCaptureSession::startStreaming(
+-        /*optional*/T* callbacks, int numOutputWindows, ANativeWindow** windows,
++        /*optional*/T* callbacks, int numOutputWindows, ACameraWindowType** windows,
+ 	/*optional*/int* captureSequenceId)  {
+ #ifdef __ANDROID_VNDK__
+     std::shared_ptr<acam::CameraDevice> dev = getDevicePtr();
+diff --git a/camera/ndk/impl/ACaptureRequest.h b/camera/ndk/impl/ACaptureRequest.h
+index 118c2a581130d966d2467b7531995e0f9bf26681..1ef844004a6d505b68fc7cb16b51a37149fd93e7 100644
+--- a/camera/ndk/impl/ACaptureRequest.h
++++ b/camera/ndk/impl/ACaptureRequest.h
+@@ -22,6 +22,9 @@
+ 
+ using namespace android;
+ 
++#if defined(__ANDROID_VNDK__) && defined(ROTHKO_LEGACY_CAMERA_WINDOW_HANDLE)
++#include "ndk_vendor/impl/ACaptureRequestVendor.h"
++#else
+ struct ACameraOutputTarget {
+     explicit ACameraOutputTarget(ANativeWindow* window) : mWindow(window) {};
+ 
+@@ -40,6 +43,7 @@ struct ACameraOutputTarget {
+ 
+     ANativeWindow* mWindow;
+ };
++#endif
+ 
+ struct ACameraOutputTargets {
+     std::set<ACameraOutputTarget> mOutputs;
+diff --git a/camera/ndk/include/camera/NdkCameraCaptureSession.h b/camera/ndk/include/camera/NdkCameraCaptureSession.h
+index c2aae1c74af86ca8c42e141a41b545ad3004f955..ec2741a1c12b807fc272de1683fb5ea44ccb8e3a 100644
+--- a/camera/ndk/include/camera/NdkCameraCaptureSession.h
++++ b/camera/ndk/include/camera/NdkCameraCaptureSession.h
+@@ -124,7 +124,7 @@ typedef struct ACameraCaptureSession_stateCallbacks {
+  */
+ typedef void (*ACameraCaptureSession_prepareCallback)(
+         void *context,
+-        ANativeWindow *window,
++        ACameraWindowType *window,
+         ACameraCaptureSession *session);
+ 
+ /// Enum for describing error reason in {@link ACameraCaptureFailure}
+@@ -276,7 +276,7 @@ typedef void (*ACameraCaptureSession_captureCallback_sequenceAbort)(
+  */
+ typedef void (*ACameraCaptureSession_captureCallback_bufferLost)(
+         void* context, ACameraCaptureSession* session,
+-        ACaptureRequest* request, ANativeWindow* window, int64_t frameNumber);
++        ACaptureRequest* request, ACameraWindowType* window, int64_t frameNumber);
+ 
+ /**
+  * ACaptureCaptureSession_captureCallbacks structure used in
+@@ -1098,7 +1098,7 @@ camera_status_t ACameraCaptureSession_setWindowPreparedCallback(
+  */
+ camera_status_t ACameraCaptureSession_prepareWindow(
+     ACameraCaptureSession* session,
+-    ANativeWindow *window) __INTRODUCED_IN(34);
++    ACameraWindowType *window) __INTRODUCED_IN(34);
+ 
+ /**
+  * Request continuous streaming of a sequence of images for the shared capture session
+@@ -1154,7 +1154,7 @@ camera_status_t ACameraCaptureSession_prepareWindow(
+ camera_status_t ACameraCaptureSessionShared_startStreaming(
+     ACameraCaptureSession* sharedSession,
+     /*optional*/ACameraCaptureSession_captureCallbacksV2 *callbacks,
+-    int numOutputWindows, ANativeWindow **window,
++    int numOutputWindows, ACameraWindowType **window,
+     /*optional*/int *captureSequenceId) __INTRODUCED_IN(36);
+ 
+ /**
+@@ -1216,7 +1216,7 @@ camera_status_t ACameraCaptureSessionShared_startStreaming(
+ camera_status_t ACameraCaptureSessionShared_logicalCamera_startStreaming(
+     ACameraCaptureSession* sharedSession,
+     /*optional*/ACameraCaptureSession_logicalCamera_captureCallbacksV2 *callbacks,
+-    int numOutputWindows, ANativeWindow **windows,
++    int numOutputWindows, ACameraWindowType **windows,
+     /*optional*/int *captureSequenceId) __INTRODUCED_IN(36);
+ 
+ /**
+diff --git a/camera/ndk/include/camera/NdkCameraDevice.h b/camera/ndk/include/camera/NdkCameraDevice.h
+index 8c7eb1fc32d11431df27467281dd225098571413..b74feb8568ab0e83167660b304c06da807aa37b5 100644
+--- a/camera/ndk/include/camera/NdkCameraDevice.h
++++ b/camera/ndk/include/camera/NdkCameraDevice.h
+@@ -387,7 +387,7 @@ void            ACaptureSessionOutputContainer_free(ACaptureSessionOutputContain
+  * @see ACaptureSessionOutputContainer_add
+  */
+ camera_status_t ACaptureSessionOutput_create(
+-        ANativeWindow* anw, /*out*/ACaptureSessionOutput** output) __INTRODUCED_IN(24);
++        ACameraWindowType* anw, /*out*/ACaptureSessionOutput** output) __INTRODUCED_IN(24);
+ 
+ /**
+  * Free a ACaptureSessionOutput object.
+@@ -730,7 +730,7 @@ camera_status_t ACameraDevice_createCaptureSession(
+  * @see ACaptureSessionOutputContainer_add
+  */
+ camera_status_t ACaptureSessionSharedOutput_create(
+-        ANativeWindow* anw, /*out*/ACaptureSessionOutput** output) __INTRODUCED_IN(28);
++        ACameraWindowType* anw, /*out*/ACaptureSessionOutput** output) __INTRODUCED_IN(28);
+ 
+ /**
+  * Add a native window to shared ACaptureSessionOutput.
+@@ -748,7 +748,7 @@ camera_status_t ACaptureSessionSharedOutput_create(
+  *             ACaptureSessionOutput.</li></ul>
+  */
+ camera_status_t ACaptureSessionSharedOutput_add(ACaptureSessionOutput *output,
+-        ANativeWindow *anw) __INTRODUCED_IN(28);
++        ACameraWindowType *anw) __INTRODUCED_IN(28);
+ 
+ /**
+  * Remove a native window from shared ACaptureSessionOutput.
+@@ -764,7 +764,7 @@ camera_status_t ACaptureSessionSharedOutput_add(ACaptureSessionOutput *output,
+  *             ACaptureSessionOutput.</li></ul>
+  */
+ camera_status_t ACaptureSessionSharedOutput_remove(ACaptureSessionOutput *output,
+-        ANativeWindow* anw) __INTRODUCED_IN(28);
++        ACameraWindowType* anw) __INTRODUCED_IN(28);
+ 
+ /**
+  * Create a new camera capture session similar to {@link ACameraDevice_createCaptureSession}. This
+@@ -822,7 +822,7 @@ camera_status_t ACameraDevice_createCaptureSessionWithSessionParameters(
+  * @see ACaptureSessionOutputContainer_add
+  */
+ camera_status_t ACaptureSessionPhysicalOutput_create(
+-        ANativeWindow* anw, const char* physicalId,
++        ACameraWindowType* anw, const char* physicalId,
+         /*out*/ACaptureSessionOutput** output) __INTRODUCED_IN(29);
+ 
+ /**
+diff --git a/camera/ndk/include/camera/NdkCameraWindowType.h b/camera/ndk/include/camera/NdkCameraWindowType.h
+index 22175287f21fdf8ddad6aa8dffbd39d4af2f7d8e..f4b084b711895451fc6de01ca07b6ac3ca3b14af 100644
+--- a/camera/ndk/include/camera/NdkCameraWindowType.h
++++ b/camera/ndk/include/camera/NdkCameraWindowType.h
+@@ -44,8 +44,15 @@
+  * @deprecated No longer needed. Both NDK and VNDK use ANativeWindow now.
+  *             Use ANativeWindow directly.
+  */
++// Private compatibility build for pre-migration vendor binaries. All other
++// clients retain the current ANativeWindow ABI.
++#if defined(__ANDROID_VNDK__) && defined(ROTHKO_LEGACY_CAMERA_WINDOW_HANDLE)
++#include <cutils/native_handle.h>
++typedef const native_handle_t ACameraWindowType;
++#else
+ #include <android/native_window.h>
+ typedef ANativeWindow ACameraWindowType;
++#endif
+ 
+ /** @} */
+ 
+diff --git a/camera/ndk/include/camera/NdkCaptureRequest.h b/camera/ndk/include/camera/NdkCaptureRequest.h
+index 5ccb510fd60927c7632cdc1d18114b08d7945fe0..dc18544483bc8b5d4a23d93241d5227abb3e8962 100644
+--- a/camera/ndk/include/camera/NdkCaptureRequest.h
++++ b/camera/ndk/include/camera/NdkCaptureRequest.h
+@@ -99,7 +99,7 @@ typedef struct ACaptureRequest ACaptureRequest;
+  *
+  * @see ACaptureRequest_addTarget
+  */
+-camera_status_t ACameraOutputTarget_create(ANativeWindow* window,
++camera_status_t ACameraOutputTarget_create(ACameraWindowType* window,
+         ACameraOutputTarget** output) __INTRODUCED_IN(24);
+ 
+ /**
+diff --git a/camera/ndk/ndk_vendor/impl/ACameraCaptureSessionVendor.h b/camera/ndk/ndk_vendor/impl/ACameraCaptureSessionVendor.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..adfbaa978093a876eee1c91795a1a68bc9a99570
+--- /dev/null
++++ b/camera/ndk/ndk_vendor/impl/ACameraCaptureSessionVendor.h
+@@ -0,0 +1,66 @@
++/*
++ * Copyright (C) 2018 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "utils.h"
++
++#include <android/binder_auto_utils.h>
++#include <string>
++#include <set>
++
++using ::android::acam::utils::native_handle_ptr_wrapper;
++
++struct ACaptureSessionOutput {
++    explicit ACaptureSessionOutput(const native_handle_t* window, bool isShared = false,
++            const char* physicalCameraId = "") :
++            mWindow(window), mIsShared(isShared), mPhysicalCameraId(physicalCameraId) {};
++
++    bool operator == (const ACaptureSessionOutput& other) const {
++        return (mWindow == other.mWindow);
++    }
++
++    bool operator != (const ACaptureSessionOutput& other) const {
++        return mWindow != other.mWindow;
++    }
++
++    bool operator < (const ACaptureSessionOutput& other) const {
++        return mWindow < other.mWindow;
++    }
++
++    bool operator > (const ACaptureSessionOutput& other) const {
++        return mWindow > other.mWindow;
++    }
++
++    inline bool isWindowEqual(ACameraWindowType* window) const {
++        return mWindow == native_handle_ptr_wrapper(window);
++    }
++
++    // returns true if the window was successfully added, false otherwise.
++    inline bool addSharedWindow(ACameraWindowType* window) {
++        auto ret = mSharedWindows.insert(window);
++        return ret.second;
++    }
++
++    // returns the number of elements removed.
++    inline size_t removeSharedWindow(ACameraWindowType* window) {
++        return mSharedWindows.erase(window);
++    }
++
++    native_handle_ptr_wrapper mWindow;
++    std::set<native_handle_ptr_wrapper> mSharedWindows;
++    bool           mIsShared;
++    int            mRotation = CAMERA3_STREAM_ROTATION_0;
++    std::string mPhysicalCameraId;
++};
+diff --git a/camera/ndk/ndk_vendor/impl/ACameraDevice.cpp b/camera/ndk/ndk_vendor/impl/ACameraDevice.cpp
+index 63fa616a1a04baab35fbfc025d8b05940ce35217..d8420dc6a44c6319c6037dab74e5a9ed7776dc62 100644
+--- a/camera/ndk/ndk_vendor/impl/ACameraDevice.cpp
++++ b/camera/ndk/ndk_vendor/impl/ACameraDevice.cpp
+@@ -232,9 +232,12 @@ camera_status_t CameraDevice::isSessionConfigurationSupported(
+         OutputConfiguration& outputStream = sessionConfig.outputStreams[index];
+         outputStream.rotation = utils::convertToAidl(output.mRotation);
+         outputStream.windowGroupId = -1;
+-        auto& surfaces = outputStream.surfaces;
+-        surfaces.reserve(output.mSharedWindows.size() + 1);
+-        surfaces.emplace_back(output.mWindow);
++        utils::appendOutputWindow(outputStream, output.mWindow);
++#ifdef ROTHKO_LEGACY_CAMERA_WINDOW_HANDLE
++        for (const auto& window : output.mSharedWindows) {
++            utils::appendOutputWindow(outputStream, window);
++        }
++#endif
+         outputStream.physicalCameraId = output.mPhysicalCameraId;
+         index++;
+     }
+@@ -300,12 +303,10 @@ camera_status_t CameraDevice::updateOutputConfigurationLocked(ACaptureSessionOut
+ 
+     OutputConfiguration outConfig;
+     outConfig.rotation = utils::convertToAidl(output->mRotation);
+-    auto& surfaces = outConfig.surfaces;
+-    surfaces.reserve(output->mSharedWindows.size() + 1);
+-    surfaces.emplace_back(output->mWindow);
++    utils::appendOutputWindow(outConfig, output->mWindow);
+     outConfig.physicalCameraId = output->mPhysicalCameraId;
+     for (auto& anw : output->mSharedWindows) {
+-        surfaces.emplace_back(anw);
++        utils::appendOutputWindow(outConfig, anw);
+     }
+ 
+     auto remoteRet = mRemote->updateOutputConfiguration(streamId,
+@@ -342,7 +343,7 @@ camera_status_t CameraDevice::updateOutputConfigurationLocked(ACaptureSessionOut
+     return ACAMERA_OK;
+ }
+ 
+-camera_status_t CameraDevice::prepareLocked(ANativeWindow *window) {
++camera_status_t CameraDevice::prepareLocked(ACameraWindowType *window) {
+     camera_status_t ret = checkCameraClosedOrErrorLocked();
+     if (ret != ACAMERA_OK) {
+         return ret;
+@@ -354,7 +355,7 @@ camera_status_t CameraDevice::prepareLocked(ANativeWindow *window) {
+ 
+     int32_t streamId = -1;
+     for (auto& kvPair : mConfiguredOutputs) {
+-        if (window == kvPair.second.first) {
++        if (kvPair.second.first == utils::WindowHandle(window)) {
+             streamId = kvPair.first;
+             break;
+         }
+@@ -389,19 +390,19 @@ camera_status_t CameraDevice::allocateCaptureRequestLocked(
+     std::vector<int32_t> requestSurfaceIdxList;
+ 
+     for (auto& outputTarget : request->targets->mOutputs) {
+-        ANativeWindow *anw = outputTarget.mWindow;
++        utils::WindowHandle anw = outputTarget.mWindow;
+         bool found = false;
+         req->mSurfaceList.push_back(anw);
+         // lookup stream/surface ID
+         for (const auto& kvPair : mConfiguredOutputs) {
+             int streamId = kvPair.first;
+             const OutputConfiguration& outConfig = kvPair.second.second;
+-            const auto& surfaces = outConfig.surfaces;
++            const auto& surfaces = utils::getOutputWindows(outConfig);
+             for (int surfaceId = 0; surfaceId < (int) surfaces.size(); surfaceId++) {
+                 // If two window handles point to the same native window,
+                 // they have the same surfaces.
+                 auto& surface = surfaces[surfaceId];
+-                if (anw == surface.get()) {
++                if (utils::isOutputWindowEqual(anw, surface)) {
+                     found = true;
+                     requestStreamIdxList.push_back(streamId);
+                     requestSurfaceIdxList.push_back(surfaceId);
+@@ -413,7 +414,8 @@ camera_status_t CameraDevice::allocateCaptureRequestLocked(
+             }
+         }
+         if (!found) {
+-            ALOGE("Unconfigured output target %p in capture request!", anw);
++            ALOGE("Unconfigured output target %p in capture request!",
++                    static_cast<ACameraWindowType*>(anw));
+             return ACAMERA_ERROR_INVALID_PARAMETER;
+         }
+     }
+@@ -473,7 +475,7 @@ ACaptureRequest* CameraDevice::allocateACaptureRequest(sp<CaptureRequest>& req,
+     }
+     pRequest->targets = new ACameraOutputTargets();
+     for (size_t i = 0; i < req->mSurfaceList.size(); i++) {
+-        ANativeWindow *anw = req->mSurfaceList[i];
++        utils::WindowHandle anw = req->mSurfaceList[i];
+         ACameraOutputTarget outputTarget(anw);
+         pRequest->targets->mOutputs.insert(std::move(outputTarget));
+     }
+@@ -662,20 +664,23 @@ camera_status_t CameraDevice::configureStreamsLocked(const ACaptureSessionOutput
+         return ret;
+     }
+ 
+-    std::map<ANativeWindow *, OutputConfiguration> windowToConfig;
++    std::map<utils::WindowHandle, OutputConfiguration> windowToConfig;
+     for (const auto& outConfig : outputs->mOutputs) {
+-        ANativeWindow *anw = outConfig.mWindow;
++        ACameraWindowType *anw = outConfig.mWindow;
+         OutputConfiguration outConfigInsert;
+         outConfigInsert.rotation = utils::convertToAidl(outConfig.mRotation);
+         outConfigInsert.windowGroupId = -1;
+-        auto& surfaces = outConfigInsert.surfaces;
+-        surfaces.reserve(outConfig.mSharedWindows.size() + 1);
+-        surfaces.emplace_back(anw);
++        utils::appendOutputWindow(outConfigInsert, anw);
++#ifdef ROTHKO_LEGACY_CAMERA_WINDOW_HANDLE
++        for (const auto& window : outConfig.mSharedWindows) {
++            utils::appendOutputWindow(outConfigInsert, window);
++        }
++#endif
+         outConfigInsert.physicalCameraId = outConfig.mPhysicalCameraId;
+         windowToConfig.insert({anw, std::move(outConfigInsert)});
+     }
+ 
+-    std::set<ANativeWindow *> addSet;
++    std::set<utils::WindowHandle> addSet;
+     for (auto& kvPair : windowToConfig) {
+         addSet.insert(kvPair.first);
+     }
+@@ -894,7 +899,7 @@ void CameraDevice::onCaptureErrorLocked(ErrorCode errorCode,
+         // them and try to match the surfaces in the corresponding
+         // CaptureRequest.
+         const auto& errorSurfaces =
+-                outputPairIt->second.second.surfaces;
++                utils::getOutputWindows(outputPairIt->second.second);
+         for (const auto& errorSurface : errorSurfaces) {
+             for (const auto &requestStreamAndWindowId :
+                         request->mCaptureRequest.streamAndWindowIds) {
+@@ -910,11 +915,19 @@ void CameraDevice::onCaptureErrorLocked(ErrorCode errorCode,
+                     return;
+                 }
+ 
+-                const auto &requestSurfaces = requestSurfacePairIt->second.second.surfaces;
++                const auto &requestSurfaces = utils::getOutputWindows(requestSurfacePairIt->second.second);
+                 auto& requestSurface = requestSurfaces[requestWindowId];
+ 
+                 if (requestSurface == errorSurface) {
+-                    const ANativeWindow *anw = requestSurface.get();
++                    ACameraWindowType* anw = utils::getOutputWindowForCallback(requestSurface);
++#ifdef ROTHKO_LEGACY_CAMERA_WINDOW_HANDLE
++                    if (anw == nullptr) {
++                        ALOGE("Cannot copy the lost-buffer window token");
++                        setCameraDeviceErrorLocked(ACAMERA_ERROR_CAMERA_SERVICE);
++                        return;
++                    }
++                    auto windowOwner = sp<utils::NativeHandleOwner>::make(anw);
++#endif
+                     ALOGV("Camera %s Lost output buffer for ANW %p frame %" PRId64,
+                             getId(), anw, frameNumber);
+ 
+@@ -924,6 +937,9 @@ void CameraDevice::onCaptureErrorLocked(ErrorCode errorCode,
+                     msg->setPointer(kCallbackFpKey, (void*) onBufferLost);
+                     msg->setObject(kCaptureRequestKey, request);
+                     msg->setPointer(kAnwKey, (void*) anw);
++#ifdef ROTHKO_LEGACY_CAMERA_WINDOW_HANDLE
++                    msg->setObject("legacyWindowOwner", windowOwner);
++#endif
+                     msg->setInt64(kFrameNumberKey, frameNumber);
+                     postSessionMsgAndCleanup(msg);
+                 }
+@@ -1133,7 +1149,7 @@ void CameraDevice::CallbackHandler::onMessageReceived(
+                     if (onWindowPrepared == nullptr) {
+                         return;
+                     }
+-                    ANativeWindow* anw;
++                    ACameraWindowType* anw;
+                     found = msg->findPointer(kAnwKey, (void**) &anw);
+                     if (!found) {
+                         ALOGE("%s: Cannot find ANativeWindow: %d!", __FUNCTION__, __LINE__);
+@@ -1390,7 +1406,7 @@ void CameraDevice::CallbackHandler::onMessageReceived(
+                         return;
+                     }
+ 
+-                    ANativeWindow* anw;
++                    ACameraWindowType* anw;
+                     found = msg->findPointer(kAnwKey, (void**) &anw);
+                     if (!found) {
+                         ALOGE("%s: Cannot find ANativeWindow!", __FUNCTION__);
+@@ -1923,7 +1939,7 @@ ScopedAStatus CameraDevice::ServiceCallback::onPrepared(int32_t streamId) {
+         return ScopedAStatus::ok();
+     }
+     // We've found the window corresponding to the surface id.
+-    const ANativeWindow *anw = it->second.first;
++    const ACameraWindowType *anw = it->second.first;
+     sp<AMessage> msg = new AMessage(kWhatPreparedCb, dev->mHandler);
+     msg->setPointer(kContextKey, session->mPreparedCb.context);
+     msg->setPointer(kAnwKey, (void *)anw);
+diff --git a/camera/ndk/ndk_vendor/impl/ACameraDevice.h b/camera/ndk/ndk_vendor/impl/ACameraDevice.h
+index 68ad613c8fa3bb576c2e74a0237f264d84ba13c6..5218fc5d0c7fc63b3e038a64ab5031d73fefbefd 100644
+--- a/camera/ndk/ndk_vendor/impl/ACameraDevice.h
++++ b/camera/ndk/ndk_vendor/impl/ACameraDevice.h
+@@ -203,13 +203,13 @@ class CameraDevice final : public std::enable_shared_from_this<CameraDevice> {
+     template<class T>
+     camera_status_t startStreamingLocked(ACameraCaptureSession* session,
+             /*optional*/T* callbacks,
+-            int numOutputWindows, ANativeWindow** windows, /*optional*/int* captureSequenceId);
++            int numOutputWindows, ACameraWindowType** windows, /*optional*/int* captureSequenceId);
+ 
+     void addRequestSettingsMetadata(ACaptureRequest *aCaptureRequest, sp<CaptureRequest> &req);
+ 
+     camera_status_t updateOutputConfigurationLocked(ACaptureSessionOutput *output);
+ 
+-    camera_status_t prepareLocked(ANativeWindow *window);
++    camera_status_t prepareLocked(ACameraWindowType *window);
+ 
+     // Since this writes to ICameraDeviceUser's fmq, clients must take care that:
+     //   a) This function is called serially.
+@@ -252,7 +252,7 @@ class CameraDevice final : public std::enable_shared_from_this<CameraDevice> {
+ 
+     // stream id -> pair of (ACameraWindowType* from application, OutputConfiguration used for
+     // camera service)
+-    std::map<int, std::pair<ANativeWindow *, OutputConfiguration>> mConfiguredOutputs;
++    std::map<int, std::pair<utils::WindowHandle, OutputConfiguration>> mConfiguredOutputs;
+ 
+     // TODO: maybe a bool will suffice for synchronous implementation?
+     std::atomic_bool mClosing;
+diff --git a/camera/ndk/ndk_vendor/impl/ACameraDeviceVendor.inc b/camera/ndk/ndk_vendor/impl/ACameraDeviceVendor.inc
+index 1f568d2c92ce2b4a65cab529eec3bba682ff29ca..5de2c0a2012f94a4968124f33bfe3ffd7f1dce2e 100644
+--- a/camera/ndk/ndk_vendor/impl/ACameraDeviceVendor.inc
++++ b/camera/ndk/ndk_vendor/impl/ACameraDeviceVendor.inc
+@@ -150,7 +150,7 @@ camera_status_t CameraDevice::submitRequestsLocked(
+ template<class T>
+ camera_status_t CameraDevice::startStreamingLocked(ACameraCaptureSession* session,
+         /*optional*/T* callbacks, int numOutputWindows,
+-        ANativeWindow** windows, /*optional*/int* captureSequenceId) {
++        ACameraWindowType** windows, /*optional*/int* captureSequenceId) {
+     camera_status_t ret = checkCameraClosedOrErrorLocked();
+     if (ret != ACAMERA_OK) {
+         ALOGE("%s: camera is in closed or error state %d", __FUNCTION__, ret);
+diff --git a/camera/ndk/ndk_vendor/impl/ACaptureRequestVendor.h b/camera/ndk/ndk_vendor/impl/ACaptureRequestVendor.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..fcb7e34bce93c6c70f6f4eb6fe696b3710e213fc
+--- /dev/null
++++ b/camera/ndk/ndk_vendor/impl/ACaptureRequestVendor.h
+@@ -0,0 +1,37 @@
++/*
++ * Copyright (C) 2018 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "utils.h"
++
++using ::android::acam::utils::native_handle_ptr_wrapper;
++struct ACameraOutputTarget {
++    explicit ACameraOutputTarget(const native_handle_t* window) : mWindow(window) {};
++
++    bool operator == (const ACameraOutputTarget& other) const {
++        return mWindow == other.mWindow;
++    }
++    bool operator != (const ACameraOutputTarget& other) const {
++        return mWindow != other.mWindow;
++    }
++    bool operator < (const ACameraOutputTarget& other) const {
++        return mWindow < other.mWindow;
++    }
++    bool operator > (const ACameraOutputTarget& other) const {
++        return mWindow > other.mWindow;
++    }
++
++    native_handle_ptr_wrapper mWindow;
++};
+diff --git a/camera/ndk/ndk_vendor/impl/utils.cpp b/camera/ndk/ndk_vendor/impl/utils.cpp
+index 3971c732ffd341b07ad6d49e82a4d0050e8b76ca..f72c84ddae0d77c2467a93b6c15e8f115db3303a 100644
+--- a/camera/ndk/ndk_vendor/impl/utils.cpp
++++ b/camera/ndk/ndk_vendor/impl/utils.cpp
+@@ -17,6 +17,9 @@
+ #define LOG_TAG "ACameraVendorUtils"
+ 
+ #include "utils.h"
++#ifdef ROTHKO_LEGACY_CAMERA_WINDOW_HANDLE
++#include <aidlcommonsupport/NativeHandle.h>
++#endif
+ 
+ #include <utils/Log.h>
+ 
+@@ -137,6 +140,84 @@ camera_status_t convertFromAidl(Status status) {
+     return ret;
+ }
+ 
++#ifdef ROTHKO_LEGACY_CAMERA_WINDOW_HANDLE
++bool isWindowNativeHandleEqual(const native_handle_t *nh1, const native_handle_t *nh2) {
++    if (nh1 == nullptr || nh2 == nullptr) return nh1 == nh2;
++    if (nh1->numFds !=0 || nh2->numFds !=0) {
++        ALOGE("Invalid window native handles being compared");
++        return false;
++    }
++    if (nh1->version != nh2->version || nh1->numFds != nh2->numFds ||
++        nh1->numInts != nh2->numInts) {
++        return false;
++    }
++    for (int i = 0; i < nh1->numInts; i++) {
++        if(nh1->data[i] != nh2->data[i]) {
++            return false;
++        }
++    }
++    return true;
++}
++
++bool isWindowNativeHandleEqual(const native_handle_t *nh1,
++                               const aidl::android::hardware::common::NativeHandle& nh2) {
++    native_handle_t* tempNh = makeFromAidl(nh2);
++    bool equal = tempNh != nullptr && isWindowNativeHandleEqual(nh1, tempNh);
++    native_handle_delete(tempNh);
++    return equal;
++}
++
++bool isWindowNativeHandleLessThan(const native_handle_t *nh1, const native_handle_t *nh2) {
++    if (nh1 == nullptr || nh2 == nullptr) return nh1 == nullptr && nh2 != nullptr;
++    if (isWindowNativeHandleEqual(nh1, nh2)) {
++        return false;
++    }
++    if (nh1->numInts != nh2->numInts) {
++        return nh1->numInts < nh2->numInts;
++    }
++
++    for (int i = 0; i < nh1->numInts; i++) {
++        if (nh1->data[i] != nh2->data[i]) {
++            return nh1->data[i] < nh2->data[i];
++        }
++    }
++    return false;
++}
++
++bool isWindowNativeHandleGreaterThan(const native_handle_t *nh1, const native_handle_t *nh2) {
++    return !isWindowNativeHandleLessThan(nh1, nh2) && !isWindowNativeHandleEqual(nh1, nh2);
++}
++
++#pragma clang diagnostic push
++#pragma clang diagnostic ignored "-Wdeprecated-declarations"
++void appendOutputWindow(OutputConfiguration& config, ACameraWindowType* window) {
++    config.windowHandles.emplace_back(dupToAidl(window));
++}
++const std::vector<OutputWindow>& getOutputWindows(const OutputConfiguration& config) {
++    return config.windowHandles;
++}
++bool isOutputWindowEqual(ACameraWindowType* window, const OutputWindow& output) {
++    return isWindowNativeHandleEqual(window, output);
++}
++ACameraWindowType* getOutputWindowForCallback(const OutputWindow& output) {
++    return makeFromAidl(output);
++}
++#pragma clang diagnostic pop
++#else
++void appendOutputWindow(OutputConfiguration& config, ACameraWindowType* window) {
++    config.surfaces.emplace_back(window);
++}
++const std::vector<OutputWindow>& getOutputWindows(const OutputConfiguration& config) {
++    return config.surfaces;
++}
++bool isOutputWindowEqual(ACameraWindowType* window, const OutputWindow& output) {
++    return window == output.get();
++}
++ACameraWindowType* getOutputWindowForCallback(const OutputWindow& output) {
++    return output.get();
++}
++#endif
++
+ } // namespace utils
+ } // namespace acam
+ } // namespace android
+diff --git a/camera/ndk/ndk_vendor/impl/utils.h b/camera/ndk/ndk_vendor/impl/utils.h
+index d0dd2fcaa52fa79daa1120e8b84562bbb3fbd919..57c84d9c366296bd59325e7d2eb2a49979a0b663 100644
+--- a/camera/ndk/ndk_vendor/impl/utils.h
++++ b/camera/ndk/ndk_vendor/impl/utils.h
+@@ -18,6 +18,7 @@
+ #define CAMERA_NDK_VENDOR_UTILS_H
+ 
+ #include <CameraMetadata.h>
++#include <android/native_window_aidl.h>
+ #include <aidl/android/frameworks/cameraservice/common/Status.h>
+ #include <aidl/android/frameworks/cameraservice/device/CameraMetadata.h>
+ #include <aidl/android/frameworks/cameraservice/device/CaptureRequest.h>
+@@ -42,10 +43,72 @@ using ::android::hardware::camera::common::V1_0::helper::CameraMetadata;
+ using AidlCameraMetadata = ::aidl::android::frameworks::cameraservice::device::CameraMetadata;
+ using AidlCaptureRequest = ::aidl::android::frameworks::cameraservice::device::CaptureRequest;
+ 
++#ifdef ROTHKO_LEGACY_CAMERA_WINDOW_HANDLE
++using ::aidl::android::hardware::common::NativeHandle;
++
++bool isWindowNativeHandleEqual(const native_handle_t *nh1, const native_handle_t *nh2);
++
++bool isWindowNativeHandleEqual(const native_handle_t* nh1, const NativeHandle& nh2);
++
++bool isWindowNativeHandleLessThan(const native_handle_t *nh1, const native_handle_t *nh2);
++
++// Convenience wrapper over isWindowNativeHandleLessThan and isWindowNativeHandleEqual
++bool isWindowNativeHandleGreaterThan(const native_handle_t *nh1, const native_handle_t *nh2);
++
++// Utility class so the native_handle_t can be compared with  its contents instead
++// of just raw pointer comparisons.
++struct native_handle_ptr_wrapper {
++    const native_handle_t *mWindow = nullptr;
++
++    native_handle_ptr_wrapper(const native_handle_t *nh) : mWindow(nh) { }
++
++    native_handle_ptr_wrapper() = default;
++
++    operator const native_handle_t *() const { return mWindow; }
++
++    bool operator ==(const native_handle_ptr_wrapper other) const {
++        return isWindowNativeHandleEqual(mWindow, other.mWindow);
++    }
++
++    bool operator != (const native_handle_ptr_wrapper& other) const {
++        return !isWindowNativeHandleEqual(mWindow, other.mWindow);
++    }
++
++    bool operator < (const native_handle_ptr_wrapper& other) const {
++        return isWindowNativeHandleLessThan(mWindow, other.mWindow);
++    }
++
++    bool operator > (const native_handle_ptr_wrapper& other) const {
++        return isWindowNativeHandleGreaterThan(mWindow, other.mWindow);
++    }
++
++};
++
++using WindowHandle = native_handle_ptr_wrapper;
++using OutputWindow = ::aidl::android::hardware::common::NativeHandle;
++
++// The lost-buffer message owns its copied token even if the callback is cancelled.
++struct NativeHandleOwner : public RefBase {
++    explicit NativeHandleOwner(ACameraWindowType* window) : mWindow(window) {}
++    ~NativeHandleOwner() override {
++        native_handle_delete(const_cast<native_handle_t*>(mWindow));
++    }
++    ACameraWindowType* mWindow;
++};
++#else
++using WindowHandle = ANativeWindow*;
++using OutputWindow = ::aidl::android::view::Surface;
++#endif
++
++void appendOutputWindow(OutputConfiguration& config, ACameraWindowType* window);
++const std::vector<OutputWindow>& getOutputWindows(const OutputConfiguration& config);
++bool isOutputWindowEqual(ACameraWindowType* window, const OutputWindow& output);
++ACameraWindowType* getOutputWindowForCallback(const OutputWindow& output);
++
+ // Utility class so that CaptureRequest can be stored by sp<>
+ struct CaptureRequest: public RefBase {
+   AidlCaptureRequest mCaptureRequest;
+-  std::vector<ANativeWindow *> mSurfaceList;
++  std::vector<WindowHandle> mSurfaceList;
+   // Physical camera settings metadata is stored here, as the capture request
+   // might not contain it. That's since, fmq might have consumed it.
+   std::vector<PhysicalCameraSettings> mPhysicalCameraSettings;
+diff --git a/services/camera/libcameraservice/device3/Camera3StreamInterface.h b/services/camera/libcameraservice/device3/Camera3StreamInterface.h
+index e8bbfb06a4e4c0a4f15791aa11b09b6cc72984ca..f2252a384e9485e5f16a4167a67bfca0ba776b51 100644
+--- a/services/camera/libcameraservice/device3/Camera3StreamInterface.h
++++ b/services/camera/libcameraservice/device3/Camera3StreamInterface.h
+@@ -161,7 +161,7 @@ public:
+ 
+         status_t res = OK;
+         if (!_locked) {
+-            status_t res =  _buffer->lockAsync(usage, dstBuffer, fenceFd);
++            res = _buffer->lockAsync(usage, dstBuffer, fenceFd);
+             if (res == OK) {
+                 _locked = true;
+             }

@@ -1,0 +1,26 @@
+From 2a9076e1cfd0fd938351bca169fa3a186e30b63a Mon Sep 17 00:00:00 2001
+From: tunkoal <tunkoal@163.com>
+Date: Sat, 14 Nov 2026 08:35:52 +0800
+Subject: [PATCH] extract_utils: preserve explicit module names for ETC
+ prebuilts on 24.0
+
+Carry the single-line 23.2 fix f13e19a95f77 onto upstream 78ba5d58c4b0. Explicit MODULE aliases require can_have_stem when computing the package name. Whitespace checked. No extraction performed during this migration.
+
+Change-Id: Ic0785b78560042a60714c009343764ae9a380327
+---
+ extract_utils/makefiles.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/extract_utils/makefiles.py b/extract_utils/makefiles.py
+index 11225f01096970143d3b3f6ea7e0f3bebf8683cf..b8db64e09efe7fa21a0d7842fef92ca059a21be3 100644
+--- a/extract_utils/makefiles.py
++++ b/extract_utils/makefiles.py
+@@ -503,7 +503,7 @@ def write_etc_package(file: File, builder: FileBpBuilder):
+     else:
+         rule_name = 'prebuilt_etc'
+ 
+-    _, package_name = file_stem_package_name(file, any_extension=True)
++    _, package_name = file_stem_package_name(file, can_have_stem=True, any_extension=True)
+ 
+     (
+         builder.set_rule_name(rule_name)
