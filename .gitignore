@@ -3,7 +3,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Local build, reports, and extracted proprietary payloads (NEVER commit stock binaries)
+# Local build, reports, fastboot archives, and extracted proprietary payloads (NEVER commit stock binaries)
+*.tgz
+*.tar.gz
 /out/
 /reports/
 /private-inputs/

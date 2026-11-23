@@ -7,9 +7,9 @@ on:
         description: "Workflow stage to run"
         type: choice
         required: true
-        default: "check-308"
+        default: "verify-stock"
         options:
-          - check-308
+          - verify-stock
           - sync-and-patch
           - extract-only
           - build-only
@@ -30,21 +30,23 @@ on:
         options:
           - pixelos
           - images
-      hash_mode:
-        description: "Stock input hash policy (relaxed = OS3.0.308.0.WNNCNXM with binary fixup checks; strict = OS3.0.307.0.WNNCNXM)"
-        type: choice
-        required: true
-        default: "relaxed"
-        options:
-          - relaxed
-          - strict
       with_stock_metoknlp:
         description: "Enable stock Xiaomi MetokNLP instead of Pixel GMS network location"
         type: boolean
         required: false
         default: false
+      shallow_sync:
+        description: "Use --depth=1 when initializing PixelOS manifest to save ~80 GB disk and speed up sync"
+        type: boolean
+        required: false
+        default: true
+      use_ccache:
+        description: "Enable ccache during build"
+        type: boolean
+        required: false
+        default: false
       source_dir:
-        description: "PixelOS source directory on native WSL2 ext4 filesystem"
+        description: "PixelOS source directory on native Linux ext4 filesystem"
         type: string
         required: false
         default: "~/pixelos"
@@ -54,7 +56,7 @@ on:
         required: false
         default: ""
       stock_root:
-        description: "Unpacked HyperOS stock directory (dump/, artifacts/, images/, bt-lib64/)"
+        description: "Unpacked OS3.0.308.0.WNNCNXM directory (dump/, artifacts/, images/, bt-lib64/)"
         type: string
         required: false
         default: "~/rothko-stock-308"
@@ -70,14 +72,12 @@ on:
         default: "8"
 
 concurrency:
-  group: rothko-pixelos-wsl2
+  group: rothko-pixelos
   cancel-in-progress: false
 
 env:
-  SOONG_GOMEMLIMIT: "22GiB"
-  NINJA_HIGHMEM_NUM_JOBS: "4"
-  USE_CCACHE: "1"
-  CCACHE_EXEC: "/usr/bin/ccache"
+  SOONG_GOMEMLIMIT: "16GiB"
+  NINJA_HIGHMEM_NUM_JOBS: "2"
 
 jobs:
   pixelos:
@@ -111,18 +111,19 @@ jobs:
           echo "out_dir=${OUT_DIR_VAL}" >> "$GITHUB_OUTPUT"
           echo "fastboot_input=${FASTBOOT_IN}" >> "$GITHUB_OUTPUT"
 
-          echo "Action:      ${{ inputs.action }}"
-          echo "Variant:     ${{ inputs.build_variant }}"
-          echo "Target:      ${{ inputs.build_target }}"
-          echo "Hash mode:   ${{ inputs.hash_mode }}"
-          echo "Source dir:  ${SOURCE_DIR}"
-          echo "Stock root:  ${STOCK_ROOT}"
-          echo "Out dir:     ${OUT_DIR_VAL:-<default>}"
+          echo "Action:       ${{ inputs.action }}"
+          echo "Variant:      ${{ inputs.build_variant }}"
+          echo "Target:       ${{ inputs.build_target }}"
+          echo "Shallow sync: ${{ inputs.shallow_sync }}"
+          echo "Use ccache:   ${{ inputs.use_ccache }}"
+          echo "Source dir:   ${SOURCE_DIR}"
+          echo "Stock root:   ${STOCK_ROOT}"
+          echo "Out dir:      ${OUT_DIR_VAL:-<default>}"
           free -h
           df -h "${HOME}"
 
-      - name: Unpack HyperOS fastboot package (if needed)
-        if: inputs.action == 'check-308' || inputs.action == 'extract-only' || inputs.action == 'full-build'
+      - name: Unpack OS3.0.308.0 HyperOS fastboot package (if needed)
+        if: inputs.action == 'verify-stock' || inputs.action == 'extract-only' || inputs.action == 'full-build'
         shell: bash
         run: |
           set -euo pipefail
@@ -139,23 +140,23 @@ jobs:
           fi
           bash scripts/unpack-hyperos.sh --input "${FASTBOOT_IN}" --output "${STOCK_ROOT}"
 
-      - name: Run 308 vs 307 firmware diff & binary fixup dry-run
-        if: inputs.action == 'check-308'
+      - name: Verify OS3.0.308.0 stock dump & fixups
+        if: inputs.action == 'verify-stock'
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p reports
-          python3 scripts/check-308-diff.py \
+          python3 scripts/prepare-local-inputs.py \
+            --verify-only \
             --stock-root "${{ steps.cfg.outputs.stock_root }}" \
-            --json-out reports/check-308-report.json \
-            --markdown-out reports/check-308-report.md \
-            --fail-on-fixup-error
+            --json-out reports/verify-stock-308.json \
+            --markdown-out reports/verify-stock-308.md
 
-      - name: Upload check-308 report artifact
-        if: inputs.action == 'check-308' && always()
+      - name: Upload verify-stock report artifact
+        if: inputs.action == 'verify-stock' && always()
         uses: actions/upload-artifact@v4
         with:
-          name: check-308-report-${{ github.run_number }}
+          name: verify-stock-report-${{ github.run_number }}
           path: reports/
           if-no-files-found: ignore
 
@@ -168,12 +169,16 @@ jobs:
           mkdir -p "${SOURCE_DIR}"
           if [[ ! -d "${SOURCE_DIR}/.repo" ]]; then
             echo "==> Initializing PixelOS seventeen repo..."
-            (cd "${SOURCE_DIR}" && repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs)
+            INIT_ARGS=(-u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs)
+            if [[ "${{ inputs.shallow_sync }}" == "true" ]]; then
+              INIT_ARGS+=(--depth=1)
+            fi
+            (cd "${SOURCE_DIR}" && repo init "${INIT_ARGS[@]}")
           fi
           mkdir -p "${SOURCE_DIR}/.repo/local_manifests"
           cp -f local_manifests/rothko.xml "${SOURCE_DIR}/.repo/local_manifests/rothko.xml"
           echo "==> Syncing PixelOS source tree..."
-          (cd "${SOURCE_DIR}" && repo sync -c --no-clone-bundle --no-tags --force-sync -j4)
+          (cd "${SOURCE_DIR}" && repo sync -c --no-clone-bundle --no-tags --force-sync --optimized-fetch --prune -j4)
 
       - name: Stage rothko device/vendor/kernel trees
         if: inputs.action == 'sync-and-patch' || inputs.action == 'extract-only' || inputs.action == 'build-only' || inputs.action == 'full-build'
@@ -203,8 +208,7 @@ jobs:
           set -euo pipefail
           python3 scripts/prepare-local-inputs.py \
             --source-root "${{ steps.cfg.outputs.source_dir }}" \
-            --stock-root "${{ steps.cfg.outputs.stock_root }}" \
-            --hash-mode "${{ inputs.hash_mode }}"
+            --stock-root "${{ steps.cfg.outputs.stock_root }}"
 
       - name: Build PixelOS seventeen for rothko
         if: inputs.action == 'build-only' || inputs.action == 'full-build'
@@ -223,6 +227,13 @@ jobs:
           fi
           if [[ "${{ inputs.with_stock_metoknlp }}" == "true" ]]; then
             export WITH_STOCK_METOKNLP=true
+          fi
+          if [[ "${{ inputs.use_ccache }}" == "true" ]]; then
+            export USE_CCACHE=1
+            export CCACHE_EXEC=/usr/bin/ccache
+            export CCACHE_COMPRESS=1
+          else
+            export USE_CCACHE=0
           fi
 
           cd "${SOURCE_DIR}"
