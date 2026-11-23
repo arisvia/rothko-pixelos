@@ -1,29 +1,19 @@
 {
   "format_version": 2,
-  "stock": "OS3.0.307.0.WNNCNXM",
+  "stock": "OS3.0.308.0.WNNCNXM",
   "dump": "logical stock partition filesystems with the v34 APEX unpacked at apex/",
-  "scope": "Observed stock material for the LineageOS 24 source-only publication.",
-  "proprietary_list_sha256": "898fb685a03c740972d2445b72824acd400816008c42955d21d307eae4f8bfcb",
+  "scope": "Observed OS3.0.308.0.WNNCNXM stock material for PixelOS seventeen (CN GMS excluded).",
+  "baseline_status": "stock-verified-308; 8 patchelf-mutated ELFs pending first Linux extract-utils lock",
+  "proprietary_list_sha256": "326975bff5e2b69d06e27fd6cb87500c9dcc3a6e5d31d94b1bc6acb372932583",
   "extract_script_sha256": "a8522983c734024f0dc1b2099ef7013db35797580318aa6431f6628ef4fcd0f9",
-  "input_revisions": {
-    "device": "c18784b8137853629f78ad56199107145c686c4b",
-    "extract_utils": "7f65ab8cc2338475f281d9c066bbca7944ffc35d",
-    "extract_tools": "aaeb969a477321411279c03799f45ae9f94f770b"
-  },
-  "replay_evidence": {
-    "report_sha256": "f385f36e89b5555a2a7b5ed7b71f1511fd20ce37bb05831d9c27b5f7b1c52999",
-    "payload_lock_sha256": "ab1f15fdb6670a02cb542337ac3bddf9a05adc04a5202ab8dd544c18afa66a5c",
-    "actual_source_copy_observed": true,
-    "existing_vendor_payloads_used": false
-  },
   "files": [
     {
       "selection": "odm/bin/crossbuild/DataSet/SQLiteModule/db/ae/mt6989/ParameterDB_ae.db;SYMLINK=odm/bin/crossbuild/DataSet/SQLiteModule/db/ae/ParameterDB_ae.db;MAKE_COPY_RULE_ONLY",
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/ae/mt6989/ParameterDB_ae.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/ae/mt6989/ParameterDB_ae.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/ae/mt6989/ParameterDB_ae.db",
-      "stock_sha256": "e76e44544461a1f15db42ad67576ad86feb32c10e18847e2026f619e26e6259c",
-      "extracted_sha256": "e76e44544461a1f15db42ad67576ad86feb32c10e18847e2026f619e26e6259c",
+      "stock_sha256": "7973cf0b3cfdbeb38bac9cb920c5eff3a931e4c77be7d78c0f0c0c731f4f4a1a",
+      "extracted_sha256": "7973cf0b3cfdbeb38bac9cb920c5eff3a931e4c77be7d78c0f0c0c731f4f4a1a",
       "modified": false,
       "bytes": 6148096
     },
@@ -32,8 +22,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/af/mt6989/ParameterDB_af.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/af/mt6989/ParameterDB_af.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/af/mt6989/ParameterDB_af.db",
-      "stock_sha256": "d4e4965c8d954b1d596e2b11a476a683eef69c8669f487e631b1617c16957b4b",
-      "extracted_sha256": "d4e4965c8d954b1d596e2b11a476a683eef69c8669f487e631b1617c16957b4b",
+      "stock_sha256": "4051484aa3f4a4c65691b92952d0e35892ef63a74ae2b9185fe148bb8859fcf0",
+      "extracted_sha256": "4051484aa3f4a4c65691b92952d0e35892ef63a74ae2b9185fe148bb8859fcf0",
       "modified": false,
       "bytes": 77824
     },
@@ -42,8 +32,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/awb/mt6989/ParameterDB_awb.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/awb/mt6989/ParameterDB_awb.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/awb/mt6989/ParameterDB_awb.db",
-      "stock_sha256": "24757fffa564a2466d4f2003db41e32ae8ce255d7510c7f51eaab91b4f8ba3fd",
-      "extracted_sha256": "24757fffa564a2466d4f2003db41e32ae8ce255d7510c7f51eaab91b4f8ba3fd",
+      "stock_sha256": "a712bbc5cd99f66e0283170d56278c707882e952f952f20471c4f935804e6e83",
+      "extracted_sha256": "a712bbc5cd99f66e0283170d56278c707882e952f952f20471c4f935804e6e83",
       "modified": false,
       "bytes": 1392640
     },
@@ -52,8 +42,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/awbsync/mt6989/ParameterDB_awbsync.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/awbsync/mt6989/ParameterDB_awbsync.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/awbsync/mt6989/ParameterDB_awbsync.db",
-      "stock_sha256": "a7f6a8482cea2674823f532746aed027496553fb110bd823fcfa34aad788e2b9",
-      "extracted_sha256": "a7f6a8482cea2674823f532746aed027496553fb110bd823fcfa34aad788e2b9",
+      "stock_sha256": "6bbf4ed4274b787be461b045cdde70c1819701a7ceb00159e9efd495867aae65",
+      "extracted_sha256": "6bbf4ed4274b787be461b045cdde70c1819701a7ceb00159e9efd495867aae65",
       "modified": false,
       "bytes": 122880
     },
@@ -62,8 +52,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/feature/mt6989/ParameterDB_feature.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/feature/mt6989/ParameterDB_feature.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/feature/mt6989/ParameterDB_feature.db",
-      "stock_sha256": "8e75c087ae75bd8f07976b48971a17a84f2dc8925abd7cccb70ae09683774e75",
-      "extracted_sha256": "8e75c087ae75bd8f07976b48971a17a84f2dc8925abd7cccb70ae09683774e75",
+      "stock_sha256": "dccbf4703a6943f76a134ed3f0abf57cca8b9e233502d9d7cc23e7d4fa17e95c",
+      "extracted_sha256": "dccbf4703a6943f76a134ed3f0abf57cca8b9e233502d9d7cc23e7d4fa17e95c",
       "modified": false,
       "bytes": 237568
     },
@@ -72,8 +62,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/flash/mt6989/ParameterDB_flash.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/flash/mt6989/ParameterDB_flash.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/flash/mt6989/ParameterDB_flash.db",
-      "stock_sha256": "ff301f15db5460e3e60ae0a9e2628f4f6069bcc87497361724209811dd2069ba",
-      "extracted_sha256": "ff301f15db5460e3e60ae0a9e2628f4f6069bcc87497361724209811dd2069ba",
+      "stock_sha256": "8bf7e86393e90ac0846d45526e20062b021b62507350798fa65b33a407050e1c",
+      "extracted_sha256": "8bf7e86393e90ac0846d45526e20062b021b62507350798fa65b33a407050e1c",
       "modified": false,
       "bytes": 61440
     },
@@ -82,8 +72,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/flashcali/mt6989/ParameterDB_flashcali.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/flashcali/mt6989/ParameterDB_flashcali.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/flashcali/mt6989/ParameterDB_flashcali.db",
-      "stock_sha256": "a0a38e3eacac75c6fcd1dea85ace0c0daf9ddd0dc577127b1c0716dd786c1681",
-      "extracted_sha256": "a0a38e3eacac75c6fcd1dea85ace0c0daf9ddd0dc577127b1c0716dd786c1681",
+      "stock_sha256": "596785e88aa0308b33f6fcdf1f9070122b522d44b05dbb06e169d9318418a0b9",
+      "extracted_sha256": "596785e88aa0308b33f6fcdf1f9070122b522d44b05dbb06e169d9318418a0b9",
       "modified": false,
       "bytes": 73728
     },
@@ -102,8 +92,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/mt6989/sw_top_control_data.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/mt6989/sw_top_control_data.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/mt6989/sw_top_control_data.db",
-      "stock_sha256": "09cdb26df3c38d4844d2f0f0fb83386a223deee2b40eb9e76fe301e154445f09",
-      "extracted_sha256": "09cdb26df3c38d4844d2f0f0fb83386a223deee2b40eb9e76fe301e154445f09",
+      "stock_sha256": "339f46e93b842178587f9e01ff1955949dcd7d9888a3f10e8f96b98b33ecddf8",
+      "extracted_sha256": "339f46e93b842178587f9e01ff1955949dcd7d9888a3f10e8f96b98b33ecddf8",
       "modified": false,
       "bytes": 69632
     },
@@ -122,8 +112,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/pd/mt6989/ParameterDB_pd.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/pd/mt6989/ParameterDB_pd.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/pd/mt6989/ParameterDB_pd.db",
-      "stock_sha256": "3659e96ef02eebbe77657aa9f2d30e24d49c32bf9a1fff10a79e1c87795a405f",
-      "extracted_sha256": "3659e96ef02eebbe77657aa9f2d30e24d49c32bf9a1fff10a79e1c87795a405f",
+      "stock_sha256": "19666046780b25555ada2346c4fb5f1946e2a6671bb1a7a790e8ba8756f427d1",
+      "extracted_sha256": "19666046780b25555ada2346c4fb5f1946e2a6671bb1a7a790e8ba8756f427d1",
       "modified": false,
       "bytes": 53248
     },
@@ -132,8 +122,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/pipeline/mt6989/ParameterDB_pipeline.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/pipeline/mt6989/ParameterDB_pipeline.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/pipeline/mt6989/ParameterDB_pipeline.db",
-      "stock_sha256": "e087d840be8aace6c410d5ffb3b5d3a5fc5462e5d68dc420c01c6e01bef2888f",
-      "extracted_sha256": "e087d840be8aace6c410d5ffb3b5d3a5fc5462e5d68dc420c01c6e01bef2888f",
+      "stock_sha256": "9cbba4275d7438ae26635c4ee4671439d0cb5a8f349816a2138cacdbde7fd153",
+      "extracted_sha256": "9cbba4275d7438ae26635c4ee4671439d0cb5a8f349816a2138cacdbde7fd153",
       "modified": false,
       "bytes": 606208
     },
@@ -152,8 +142,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tone/mt6989/ParameterDB_tone.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tone/mt6989/ParameterDB_tone.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tone/mt6989/ParameterDB_tone.db",
-      "stock_sha256": "ca0ff479d0b775146d343e455632f69aaed978b6816aa03a45c89ef880eb213f",
-      "extracted_sha256": "ca0ff479d0b775146d343e455632f69aaed978b6816aa03a45c89ef880eb213f",
+      "stock_sha256": "5a67c1b428f4a882ad47e11095bb0fd93b1251aba5351d758ee9255740d60f36",
+      "extracted_sha256": "5a67c1b428f4a882ad47e11095bb0fd93b1251aba5351d758ee9255740d60f36",
       "modified": false,
       "bytes": 6684672
     },
@@ -172,8 +162,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/default_sensor/mt6989/ISP_param.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/default_sensor/mt6989/ISP_param.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/default_sensor/mt6989/ISP_param.db",
-      "stock_sha256": "7a3417a6433d8d8ee2f544602fc8e0f1bb606b94341745f10b29749853a1b2c4",
-      "extracted_sha256": "7a3417a6433d8d8ee2f544602fc8e0f1bb606b94341745f10b29749853a1b2c4",
+      "stock_sha256": "1bc0cc901819fa3cd4cace255f46ecc2cdf87b71a7db924ac74a57a9d3db77ce",
+      "extracted_sha256": "1bc0cc901819fa3cd4cace255f46ecc2cdf87b71a7db924ac74a57a9d3db77ce",
       "modified": false,
       "bytes": 1359872
     },
@@ -202,8 +192,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkogc02m1macro_mipi_raw/mt6989/ISP_param.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkogc02m1macro_mipi_raw/mt6989/ISP_param.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkogc02m1macro_mipi_raw/mt6989/ISP_param.db",
-      "stock_sha256": "3fc9d269f5bd6477ccb9b4d182345e2cc433e642091a3cbaea0b8fbedeab4c89",
-      "extracted_sha256": "3fc9d269f5bd6477ccb9b4d182345e2cc433e642091a3cbaea0b8fbedeab4c89",
+      "stock_sha256": "664a5e5b60d55fd3fbdaa545bda998dabce8df78e73f0ba5894d88a327612a84",
+      "extracted_sha256": "664a5e5b60d55fd3fbdaa545bda998dabce8df78e73f0ba5894d88a327612a84",
       "modified": false,
       "bytes": 2494464
     },
@@ -222,8 +212,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkoimx355ultra_mipi_raw/mt6989/ISP_param.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkoimx355ultra_mipi_raw/mt6989/ISP_param.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkoimx355ultra_mipi_raw/mt6989/ISP_param.db",
-      "stock_sha256": "58a52fc25fdd91b59ca31647992211830221523c5c778520e085143064bef4cb",
-      "extracted_sha256": "58a52fc25fdd91b59ca31647992211830221523c5c778520e085143064bef4cb",
+      "stock_sha256": "554ef0bc10ddbf574a782d231860801f395975bfdd2c5798aa646512932a17ca",
+      "extracted_sha256": "554ef0bc10ddbf574a782d231860801f395975bfdd2c5798aa646512932a17ca",
       "modified": false,
       "bytes": 4050944
     },
@@ -242,8 +232,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkoimx906wide_mipi_raw/mt6989/ISP_param.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkoimx906wide_mipi_raw/mt6989/ISP_param.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkoimx906wide_mipi_raw/mt6989/ISP_param.db",
-      "stock_sha256": "ec8137af4ce6666965a94dbdba369fb0bd78f3d32ffd00e80e7c4632e3cbe981",
-      "extracted_sha256": "ec8137af4ce6666965a94dbdba369fb0bd78f3d32ffd00e80e7c4632e3cbe981",
+      "stock_sha256": "c827f8e02c19834ea23527119b8c58fc8b4ecb8961c8edf9376d8a56b996005a",
+      "extracted_sha256": "c827f8e02c19834ea23527119b8c58fc8b4ecb8961c8edf9376d8a56b996005a",
       "modified": false,
       "bytes": 20090880
     },
@@ -282,8 +272,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkoov20bfront_mipi_raw/mt6989/ISP_param.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkoov20bfront_mipi_raw/mt6989/ISP_param.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB/rothkoov20bfront_mipi_raw/mt6989/ISP_param.db",
-      "stock_sha256": "3f33ee4663db4824e141ab6a81925c75dc4ba1c84a31b3ecf8f372f557c14fca",
-      "extracted_sha256": "3f33ee4663db4824e141ab6a81925c75dc4ba1c84a31b3ecf8f372f557c14fca",
+      "stock_sha256": "4cc2a2f4bcb55816453693d5c4db970c4bfdd5ebf7b92e4ab608146eea74b6fd",
+      "extracted_sha256": "4cc2a2f4bcb55816453693d5c4db970c4bfdd5ebf7b92e4ab608146eea74b6fd",
       "modified": false,
       "bytes": 9584640
     },
@@ -362,8 +352,8 @@
       "declared_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB_aov/default_sensor/mt6989/ISP_param.db",
       "copied_source": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB_aov/default_sensor/mt6989/ISP_param.db",
       "destination": "odm/bin/crossbuild/DataSet/SQLiteModule/db/tuning_DB_aov/default_sensor/mt6989/ISP_param.db",
-      "stock_sha256": "cfd1df9fe48de1c3311ff6e71ae5c038523435821d30c8b327ad9eedbab03dac",
-      "extracted_sha256": "cfd1df9fe48de1c3311ff6e71ae5c038523435821d30c8b327ad9eedbab03dac",
+      "stock_sha256": "8147f116c9c0fb68a48af32ba8d45c894b8355b3a2cf450bfdaf4db843d0a04d",
+      "extracted_sha256": "8147f116c9c0fb68a48af32ba8d45c894b8355b3a2cf450bfdaf4db843d0a04d",
       "modified": false,
       "bytes": 24576
     },
@@ -13522,8 +13512,8 @@
       "declared_source": "vendor/firmware/lib3a.ccu",
       "copied_source": "vendor/firmware/lib3a.ccu",
       "destination": "vendor/firmware/lib3a.ccu",
-      "stock_sha256": "eba5d6619d9a9298e2c9501ae67a2c8cb60fbccd5f570efab27be2522274b6bb",
-      "extracted_sha256": "eba5d6619d9a9298e2c9501ae67a2c8cb60fbccd5f570efab27be2522274b6bb",
+      "stock_sha256": "f1fa126f8a28972d8102472aa48b7bd72310c069f215475982f09c70468d5fb7",
+      "extracted_sha256": "f1fa126f8a28972d8102472aa48b7bd72310c069f215475982f09c70468d5fb7",
       "modified": false,
       "bytes": 1236460
     },
@@ -21572,8 +21562,8 @@
       "declared_source": "vendor/lib64/7816-3-T1.so",
       "copied_source": "vendor/lib64/7816-3-T1.so",
       "destination": "vendor/lib64/7816-3-T1.so",
-      "stock_sha256": "7e43064a00ea03270fdb53e74c56c441ab0a765170855a5a5e42697b48a40c2a",
-      "extracted_sha256": "7e43064a00ea03270fdb53e74c56c441ab0a765170855a5a5e42697b48a40c2a",
+      "stock_sha256": "1d9ade599893005e5b6893853a1d160e06baa306fbb9eb49983a5c83a89f4a8c",
+      "extracted_sha256": "1d9ade599893005e5b6893853a1d160e06baa306fbb9eb49983a5c83a89f4a8c",
       "modified": false,
       "bytes": 61928
     },
@@ -21902,10 +21892,12 @@
       "declared_source": "vendor/lib64/hw/audio.primary.mediatek.so",
       "copied_source": "vendor/lib64/hw/audio.primary.mediatek.so",
       "destination": "vendor/lib64/hw/audio.primary.mediatek.so",
-      "stock_sha256": "514054a276fc412427a099cb11c9dfe75bccb5c229be607a8be45f65ef4ebfc1",
-      "extracted_sha256": "c1e47545e36dcbd7370a89063ae0b4053d02ac13b7679cacbeb7b6edbabdcebd",
+      "stock_sha256": "62844e43a4c8bceca81007a7ffd06e95147c05b159f97eb4bfa8f3a31c8869d0",
+      "extracted_sha256": null,
       "modified": true,
-      "bytes": 5099993
+      "bytes": null,
+      "stock_bytes": 3653472,
+      "patchelf_lock_pending": true
     },
     {
       "selection": "vendor/lib64/hw/audio.r_submix.mediatek.so;SYMLINK=vendor/lib64/hw/audio.r_submix.mt6989.so",
@@ -22032,10 +22024,12 @@
       "declared_source": "vendor/lib64/hw/mt6989/vendor.mediatek.hardware.pq_aidl-impl.so",
       "copied_source": "vendor/lib64/hw/mt6989/vendor.mediatek.hardware.pq_aidl-impl.so",
       "destination": "vendor/lib64/hw/mt6989/vendor.mediatek.hardware.pq_aidl-impl.so",
-      "stock_sha256": "c18c3bd7271c083f222beaf954038743712948161dcbf6e21237b9e3c19e64c7",
-      "extracted_sha256": "8a89b861d3ba4b476de736ccfd64bfe453136193df881786fb13c6828c793826",
+      "stock_sha256": "2211c5efd71d0cbe10e1843bf938327037cba1d4e20cf4a7fcf5769659efe0b5",
+      "extracted_sha256": null,
       "modified": true,
-      "bytes": 935337
+      "bytes": null,
+      "stock_bytes": 693576,
+      "patchelf_lock_pending": true
     },
     {
       "selection": "vendor/lib64/hw/mt6989/vulkan.mali.so;SYMLINK=vendor/lib64/hw/vulkan.mali.so",
@@ -23562,8 +23556,8 @@
       "declared_source": "vendor/lib64/libfeature.hdr10.so",
       "copied_source": "vendor/lib64/libfeature.hdr10.so",
       "destination": "vendor/lib64/libfeature.hdr10.so",
-      "stock_sha256": "24e5dba7d166890136e9391321cbeb3388ae399d8e0d8f9ab559ab7f3104ca81",
-      "extracted_sha256": "24e5dba7d166890136e9391321cbeb3388ae399d8e0d8f9ab559ab7f3104ca81",
+      "stock_sha256": "05c4a6553a5992f30746e674c9a547ba44ae9f9ec1fb0914f699d291cb4fb8c6",
+      "extracted_sha256": "05c4a6553a5992f30746e674c9a547ba44ae9f9ec1fb0914f699d291cb4fb8c6",
       "modified": false,
       "bytes": 49688
     },
@@ -24002,20 +23996,22 @@
       "declared_source": "vendor/lib64/libmialgoengine.so",
       "copied_source": "vendor/lib64/libmialgoengine.so",
       "destination": "vendor/lib64/libmialgoengine.so",
-      "stock_sha256": "7082ff8dc7a8da6d87dce6ea6f3ec18e3acf75abb1ca80eb396228404b53edb5",
-      "extracted_sha256": "c736cd50f11b61c819994e65c325c8323565031419a8e636fa174c51c78c3e18",
+      "stock_sha256": "8cd6dfd44c4f5aa9ab4f0a6a370af4a700dcb5ca8a8f3c4cead2bb63454222d4",
+      "extracted_sha256": null,
       "modified": true,
-      "bytes": 1242833
+      "bytes": null,
+      "stock_bytes": 1084016,
+      "patchelf_lock_pending": true
     },
     {
       "selection": "vendor/lib64/libmialgoengine_custom.so",
       "declared_source": "vendor/lib64/libmialgoengine_custom.so",
       "copied_source": "vendor/lib64/libmialgoengine_custom.so",
       "destination": "vendor/lib64/libmialgoengine_custom.so",
-      "stock_sha256": "2d45c51b71f6fdd1f1a4eefc55789d73c52c0b7883f82aa295a04aa81da12a9b",
-      "extracted_sha256": "2d45c51b71f6fdd1f1a4eefc55789d73c52c0b7883f82aa295a04aa81da12a9b",
+      "stock_sha256": "1b8f26981cb997686b6dfa295469a8fade23b0c65399af7b912c8417d40272b4",
+      "extracted_sha256": "1b8f26981cb997686b6dfa295469a8fade23b0c65399af7b912c8417d40272b4",
       "modified": false,
-      "bytes": 158832
+      "bytes": 158840
     },
     {
       "selection": "vendor/lib64/libmibokeh_mt6873.so",
@@ -24262,10 +24258,12 @@
       "declared_source": "vendor/lib64/libmtk-ril.so",
       "copied_source": "vendor/lib64/libmtk-ril.so",
       "destination": "vendor/lib64/libmtk-ril.so",
-      "stock_sha256": "de0631ee94d3d5938a8d5a51c8cce3ac830c392e2f3906043c91b0e01c47dd20",
-      "extracted_sha256": "a3d1799938aa92f2a29fb3e897ad693a7e80cbb3b639288af3358e521d143cb7",
+      "stock_sha256": "049b56ce99ac3d7e5805343a73e4a338100ea912a0249ec155e2433ee194964b",
+      "extracted_sha256": null,
       "modified": true,
-      "bytes": 5862825
+      "bytes": null,
+      "stock_bytes": 5023384,
+      "patchelf_lock_pending": true
     },
     {
       "selection": "vendor/lib64/libmtkcam_custom.atms.so",
@@ -24452,10 +24450,12 @@
       "declared_source": "vendor/lib64/libmtkmipc-ril.so",
       "copied_source": "vendor/lib64/libmtkmipc-ril.so",
       "destination": "vendor/lib64/libmtkmipc-ril.so",
-      "stock_sha256": "40e72577b2118d8d4ca3ac0280c2e105e843404070a12148f8ebffab4e69ab8c",
-      "extracted_sha256": "0919f9ac9d62e86886548698f172f84cbaf40ea29412c2791edc37ef884590b8",
+      "stock_sha256": "46611ab0e4f84ecbcf3fcfbfa7afcfdeb85a240e8e71c23b52bc81f2e28a0409",
+      "extracted_sha256": null,
       "modified": true,
-      "bytes": 4991985
+      "bytes": null,
+      "stock_bytes": 4251280,
+      "patchelf_lock_pending": true
     },
     {
       "selection": "vendor/lib64/libmtknetcap.so",
@@ -24502,8 +24502,8 @@
       "declared_source": "vendor/lib64/libmtkrilutils.so",
       "copied_source": "vendor/lib64/libmtkrilutils.so",
       "destination": "vendor/lib64/libmtkrilutils.so",
-      "stock_sha256": "9e1026e0e30d7b27e344dae8754d3b4b8edd5f2b3c78c33ca13f3adf02f5a369",
-      "extracted_sha256": "9e1026e0e30d7b27e344dae8754d3b4b8edd5f2b3c78c33ca13f3adf02f5a369",
+      "stock_sha256": "01530d27ed0815744a9a1d3b46bfec922995de00061080589d9d04541b2bba19",
+      "extracted_sha256": "01530d27ed0815744a9a1d3b46bfec922995de00061080589d9d04541b2bba19",
       "modified": false,
       "bytes": 184472
     },
@@ -26032,10 +26032,12 @@
       "declared_source": "vendor/lib64/mt6989/libaalservice.so",
       "copied_source": "vendor/lib64/mt6989/libaalservice.so",
       "destination": "vendor/lib64/mt6989/libaalservice.so",
-      "stock_sha256": "f8a011a23544a68bbd79f52b65233fe17fc7a4edf7c101d4fd17625e2a9c9605",
-      "extracted_sha256": "f89cdb989824ae3197d6be9c3bc70daa2d37e742a9cd18d8432d160c88b1cc0d",
+      "stock_sha256": "718c6030127af6a7cc2236511019cb4e6719419f4d8110c1e3251c7250c9f7d0",
+      "extracted_sha256": null,
       "modified": true,
-      "bytes": 222313
+      "bytes": null,
+      "stock_bytes": 188552,
+      "patchelf_lock_pending": true
     },
     {
       "selection": "vendor/lib64/mt6989/libaiawb_fs.so;SYMLINK=vendor/lib64/libaiawb_fs.so",
@@ -27192,8 +27194,8 @@
       "declared_source": "vendor/lib64/mt6989/libdpframework.so",
       "copied_source": "vendor/lib64/mt6989/libdpframework.so",
       "destination": "vendor/lib64/mt6989/libdpframework.so",
-      "stock_sha256": "ad6c5c1e81d4b37f1198facda965406f86319a9058e70d06e80ef4433801af45",
-      "extracted_sha256": "ad6c5c1e81d4b37f1198facda965406f86319a9058e70d06e80ef4433801af45",
+      "stock_sha256": "8c2febac3e126fcc1ea05bc34d02ef163db02905dbc547a5d9f4fd8f1a6cd4f9",
+      "extracted_sha256": "8c2febac3e126fcc1ea05bc34d02ef163db02905dbc547a5d9f4fd8f1a6cd4f9",
       "modified": false,
       "bytes": 2277000
     },
@@ -27692,10 +27694,12 @@
       "declared_source": "vendor/lib64/mt6989/libmmlpqImpl.so",
       "copied_source": "vendor/lib64/mt6989/libmmlpqImpl.so",
       "destination": "vendor/lib64/mt6989/libmmlpqImpl.so",
-      "stock_sha256": "0e3feba426394c84585329b25a63cf8b9727cfbc739e1d724b8bed47f79bc7b1",
-      "extracted_sha256": "e0b3cef5fb38dc388b00e087cc823495c2a7822d58ddd15dc3aa36d71a596610",
+      "stock_sha256": "560d034028ee6358437192120c2fc5354d2ed368c7db58a25a3ebcd2f59d09f0",
+      "extracted_sha256": null,
       "modified": true,
-      "bytes": 78241
+      "bytes": null,
+      "stock_bytes": 46144,
+      "patchelf_lock_pending": true
     },
     {
       "selection": "vendor/lib64/mt6989/libmnl.so:vendor/lib64/mt6989/libmnl-rothko.so;MODULE=libmnl_vendorcompat;TRYSRCFIRST;SYMLINK=vendor/lib64/libmnl-rothko.so",
@@ -28432,8 +28436,8 @@
       "declared_source": "vendor/lib64/mt6989/libmtkcam_hwutils.so",
       "copied_source": "vendor/lib64/mt6989/libmtkcam_hwutils.so",
       "destination": "vendor/lib64/mt6989/libmtkcam_hwutils.so",
-      "stock_sha256": "60b4eed879c2243059ea1f6dd9d3c95f9550602055bfc6372e340f9c3b974bb5",
-      "extracted_sha256": "60b4eed879c2243059ea1f6dd9d3c95f9550602055bfc6372e340f9c3b974bb5",
+      "stock_sha256": "27800ec633ca059871fe1dead681f8a7f577aff21559c82cade3b9a2c75dd6b6",
+      "extracted_sha256": "27800ec633ca059871fe1dead681f8a7f577aff21559c82cade3b9a2c75dd6b6",
       "modified": false,
       "bytes": 248952
     },
@@ -29092,10 +29096,12 @@
       "declared_source": "vendor/lib64/mt6989/libpqconfig.so",
       "copied_source": "vendor/lib64/mt6989/libpqconfig.so",
       "destination": "vendor/lib64/mt6989/libpqconfig.so",
-      "stock_sha256": "0154c91522f39fa69b3cc92ea6cdcdb52b9c065a17db444a4732e81d999709c4",
-      "extracted_sha256": "12970ff417383fd6f87e3a1051386c6f10995a596f17d4eeb38a9ca724fe4a05",
+      "stock_sha256": "945abae0fea4dd51dc93675d0483ec1816db3ea998c2053965223493f6628572",
+      "extracted_sha256": null,
       "modified": true,
-      "bytes": 764721
+      "bytes": null,
+      "stock_bytes": 596072,
+      "patchelf_lock_pending": true
     },
     {
       "selection": "vendor/lib64/mt6989/libpqparamparser.so;SYMLINK=vendor/lib64/libpqparamparser.so",
@@ -30552,8 +30558,8 @@
       "declared_source": "vendor/mitee/ta/a734eed9-d6a1-4244-aa507c99719e7b7f.ta",
       "copied_source": "vendor/mitee/ta/a734eed9-d6a1-4244-aa507c99719e7b7f.ta",
       "destination": "vendor/mitee/ta/a734eed9-d6a1-4244-aa507c99719e7b7f.ta",
-      "stock_sha256": "b4c9b18bdad22e87f19cae7cbebc370129201aa30024204200f07c02c1f07baa",
-      "extracted_sha256": "b4c9b18bdad22e87f19cae7cbebc370129201aa30024204200f07c02c1f07baa",
+      "stock_sha256": "acbf892f7992b55041170d75a85a93f906b04afb557b2aaad88ad38f201f18df",
+      "extracted_sha256": "acbf892f7992b55041170d75a85a93f906b04afb557b2aaad88ad38f201f18df",
       "modified": false,
       "bytes": 11276880
     },
@@ -30562,10 +30568,10 @@
       "declared_source": "vendor/mitee/ta/dba51a17-0563-11e7-93b16fa7b0071a51.ta",
       "copied_source": "vendor/mitee/ta/dba51a17-0563-11e7-93b16fa7b0071a51.ta",
       "destination": "vendor/mitee/ta/dba51a17-0563-11e7-93b16fa7b0071a51.ta",
-      "stock_sha256": "eaae5bb706f10f97db4edc7e56efc08df13bf552eff184be35a9e99cdc0d5b41",
-      "extracted_sha256": "eaae5bb706f10f97db4edc7e56efc08df13bf552eff184be35a9e99cdc0d5b41",
+      "stock_sha256": "362af48a280e977e40e5f7976c833189a4ba3cd875b718051cfa0d045946135a",
+      "extracted_sha256": "362af48a280e977e40e5f7976c833189a4ba3cd875b718051cfa0d045946135a",
       "modified": false,
-      "bytes": 1397840
+      "bytes": 1401936
     },
     {
       "selection": "vendor/mitee/ta/e5140b33-76fa-4c63-ab18062caab2fb5c.ta",
@@ -30587,29 +30593,5 @@
       "modified": false,
       "bytes": 1122152
     }
-  ],
-  "generated_files": [
-    {
-      "file": "Android.bp",
-      "sha256": "987e19b58e76045cc7be79aaaf0419304d9afc5920b70052d61521297b9ad2d5"
-    },
-    {
-      "file": "Android.mk",
-      "sha256": "7a5e9b2a048ce3b454ca66d2be7775eaf808c0cdac69b680a5deeb072ca08eb0"
-    },
-    {
-      "file": "rothko-vendor.mk",
-      "sha256": "495d39a1b5ad39f08428b51eb480faf080a70e7b005369a320c7e781ac4a0b0d"
-    },
-    {
-      "file": "BoardConfigVendor.mk",
-      "sha256": "31932b8ede523a06046fb6287bdaf6495bf50508dd849cb619aec7ea7d61bdec"
-    }
-  ],
-  "pixelos_excluded_cn_gms": [
-    "product/etc/permissions/cn.google.services.xml",
-    "product/priv-app/GmsCore/GmsCore.apk",
-    "product/priv-app/GooglePlayServicesUpdater/GooglePlayServicesUpdater.apk",
-    "system_ext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk"
   ]
 }

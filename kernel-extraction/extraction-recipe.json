@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "firmware": "OS3.0.307.0.WNNCNXM",
+  "firmware": "OS3.0.308.0.WNNCNXM",
   "source_built": false,
   "files": [
     {
@@ -23,7 +23,7 @@
       "path": "dtbo.img",
       "input": "images",
       "source": "dtbo.img",
-      "sha256": "22075a2ae5c238933939c75412c2be171b2174d5176fabe96083685d33eafe41",
+      "sha256": "70221d0d6d28bb0f325bd1243ed7bc569298ddbd0982f5b2890cd81ade855a33",
       "bytes": 8388608,
       "mode": "0644"
     },
@@ -1991,7 +1991,7 @@
       "path": "vendor_dlkm/apusys.ko",
       "input": "dump",
       "source": "vendor_dlkm/lib/modules/apusys.ko",
-      "sha256": "704a9747ee329b87ba262f4db893056c6a2737f79e3f5cdabe0ecca9c7a7d41a",
+      "sha256": "397cd1cef274c8e93bb4dbc23f7fec70562d99e8dd0276ce7e245f6d46022041",
       "bytes": 2465992,
       "mode": "0644"
     },
@@ -2119,7 +2119,7 @@
       "path": "vendor_dlkm/camera_eeprom_v4l2.ko",
       "input": "dump",
       "source": "vendor_dlkm/lib/modules/camera_eeprom_v4l2.ko",
-      "sha256": "fa508f1b406f440cdc544a5c6ea1c75914d09967499be68d72a1827da53693ae",
+      "sha256": "504a6283af3c8e77a46c7d7b75ca9a98a4858df46e5c16344253f761501b2815",
       "bytes": 164104,
       "mode": "0644"
     },
@@ -2543,7 +2543,7 @@
       "path": "vendor_dlkm/imgsensor-glue.ko",
       "input": "dump",
       "source": "vendor_dlkm/lib/modules/imgsensor-glue.ko",
-      "sha256": "6a7902ebfa09c62efa3cb01ef86b6d05b9fba33c3d6f18ed83309a28d11a4217",
+      "sha256": "42ce470f5020aa9e1890ce7e2350b74c950372966b1e0b4c66818e3481bfe3a3",
       "bytes": 13888,
       "mode": "0644"
     },
@@ -2551,7 +2551,7 @@
       "path": "vendor_dlkm/imgsensor.ko",
       "input": "dump",
       "source": "vendor_dlkm/lib/modules/imgsensor.ko",
-      "sha256": "b92d8dc34c8bbf37e9f70098c6902f3a9c327c3a0c722b0df4e4b8e10525a94b",
+      "sha256": "43a0450b8c31b52da46266e88eab90c78a0210cd32c9d514001f0cc87e93c6c9",
       "bytes": 1040048,
       "mode": "0644"
     },
@@ -4087,7 +4087,7 @@
       "path": "vendor_dlkm/wlan_drv_gen4m_6989_6639.ko",
       "input": "dump",
       "source": "vendor_dlkm/lib/modules/wlan_drv_gen4m_6989_6639.ko",
-      "sha256": "e7c1a15d90413281a114ed5bb289b385eabebc972837b24a26e45fb8eec096c9",
+      "sha256": "f8690f566a91719b37c4267e5de19b823489969589551d96e6e7510539bb40a8",
       "bytes": 8366704,
       "mode": "0644"
     },

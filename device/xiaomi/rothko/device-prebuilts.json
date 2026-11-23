@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "firmware": "OS3.0.307.0.WNNCNXM",
+  "firmware": "OS3.0.308.0.WNNCNXM",
   "scope": "device-local IMS/audio/modem payloads; reviewed stock dump and product build tree",
   "installed_lineage_extraction_supported": false,
   "reference_device_head": "1308366f5912553b9435d6751ce0241ad06c6fc7",
