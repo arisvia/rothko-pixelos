@@ -1,6 +1,6 @@
 # Redmi K70 Ultra (`rothko`, MT6989) — PixelOS `seventeen` (Android 17)
 
-基于 [`Xiaomi-MT6989-OSS`](https://github.com/Xiaomi-MT6989-OSS) 的 `lineageos-24.0`（Android 17）移植到 **PixelOS `seventeen`（Android 17）** 的单仓构建工程，面向 **Windows 11 + WSL2（Ubuntu 24.04）+ GitHub Actions Self-hosted Runner**。
+基于 [`Xiaomi-MT6989-OSS`](https://github.com/Xiaomi-MT6989-OSS) 的 `lineageos-24.0`（Android 17）移植到 **PixelOS `seventeen`（Android 17）** 的单仓构建工程，固定以 **`OS3.0.308.0.WNNCNXM`** 为唯一严格基线，面向 **Linux / WSL2（Ubuntu 24.04）+ GitHub Actions Self-hosted Runner**。
 
 ---
 
@@ -9,13 +9,14 @@
 | 目录 / 文件 | 说明 |
 | --- | --- |
 | `device/xiaomi/rothko/` | 适配 PixelOS 的设备树（`custom_rothko.mk`、`AndroidProducts.mk`、已剥离国行 GMS 配置、按 `WITH_STOCK_METOKNLP=true` 门控 MetokNLP、修复 PixelOS Settings 刷新率/人脸 overlay） |
-| `vendor/xiaomi/rothko/` | 已剥离国行 GMS（`GmsCore` / `GooglePlayServicesUpdater` / `GoogleServicesFramework` / `cn.google.services.xml`）的 vendor 元数据与构建声明（不含私有二进制） |
-| `kernel-extraction/` | 预编译内核/DTB/DTBO/内核模块提取配方（同步到 `$SOURCE/device/xiaomi/rothko-kernel`） |
-| `integration-metadata/` | 上游 `OS3.0.307.0.WNNCNXM` 基线锁定文件、LHDC `Android.bp` & `SHA256SUMS` 与移植元数据 |
+| `vendor/xiaomi/rothko/` | 已剥离国行 GMS（`GmsCore` / `GooglePlayServicesUpdater` / `GoogleServicesFramework` / `cn.google.services.xml`）的 `OS3.0.308.0.WNNCNXM` vendor 元数据与构建声明（不含私有二进制） |
+| `kernel-extraction/` | `OS3.0.308.0.WNNCNXM` 预编译内核/DTB/DTBO/内核模块提取配方（同步到 `$SOURCE/device/xiaomi/rothko-kernel`） |
+| `integration-metadata/` | `OS3.0.308.0.WNNCNXM` 基线锁定文件、LHDC `Android.bp` & `SHA256SUMS` 与移植元数据 |
 | `local_manifests/rothko.xml` | 补充 PixelOS 缺失的 3 个固定 commit 依赖仓：`device/mediatek/sepolicy_vndr`、`hardware/mediatek`、`hardware/xiaomi` |
-| `patches/` | 14 组已实测基于 `PixelOS-AOSP` `seventeen` 干净 `git am --3way` 合入的平台补丁（跳过 `lineage-sdk` / `LineageParts`；`packages/apps/Settings` 已剥离 `ColorMode*`） |
-| `scripts/` | WSL2 环境初始化、免 root HyperOS 解包、`308 vs 307` 差异体检（含二进制 patch 干跑）、树同步、补丁合入与私有物料提取脚本 |
-| `.github/workflows/build-pixelos.yml` | 手动触发（`workflow_dispatch`）的 WSL2 Self-hosted Runner 工作流，支持 `check-308` / `sync-and-patch` / `extract-only` / `build-only` / `full-build` |
+| `patches/` | 14 组基于 `PixelOS-AOSP` `seventeen` 干净 `git am --3way` 合入的平台补丁（跳过 `lineage-sdk` / `LineageParts`；`packages/apps/Settings` 已剥离 `ColorMode*`） |
+| `scripts/` | Ubuntu 24.04 环境初始化、免 root HyperOS 解包、树同步、补丁合入与 `OS3.0.308.0.WNNCNXM` 严格校验/物料提取脚本 |
+| `.github/workflows/build-pixelos.yml` | 手动触发（`workflow_dispatch`）的 Self-hosted Runner 工作流，支持 `verify-stock` / `sync-and-patch` / `extract-only` / `build-only` / `full-build` |
+| `ROADMAP.md` | 首版纯净起机验收与后续零 APK 增强、极简 Pixel 风格设置插件的分阶段规划 |
 
 ---
 
@@ -38,20 +39,10 @@
 
 ---
 
-## 快速上手（WSL2 + Self-hosted Runner）
+## 快速上手（Linux / Cloud Runner 或 WSL2）
 
-### 1. 配置 Windows `.wslconfig`
-在 Windows `C:\Users\<用户名>\.wslconfig` 写入后，在 PowerShell 执行 `wsl --shutdown` 重启 WSL2：
-
-```ini
-[wsl2]
-memory=26GB
-swap=32GB
-processors=16
-```
-
-### 2. 初始化 WSL2 Ubuntu 24.04 环境
-> 重要：源码目录（`~/pixelos`）与解包目录（`~/rothko-stock-308`）必须位于 WSL2 原生 ext4 文件系统下，**不要**放在 `/mnt/c` 或 `/mnt/d`。
+### 1. 初始化 Ubuntu 24.04 编译环境
+> 若使用 WSL2，源码目录（`~/pixelos`）与解包目录（`~/rothko-stock-308`）必须位于 WSL2 原生 ext4 文件系统下，**不要**放在 `/mnt/c` 或 `/mnt/d`；32 GB 宿主机建议 `.wslconfig` 设为 `memory=22GB`、`swap=32GB`、`processors=10`、`sparseVhd=true`。
 
 ```bash
 git clone https://github.com/arisvia/rothko-pixelos.git ~/rothko-pixelos
@@ -59,23 +50,35 @@ cd ~/rothko-pixelos
 bash scripts/wsl-setup.sh
 ```
 
-### 3. 解包本地 `OS3.0.308.0.WNNCNXM` 线刷包（免 root / 免 loop mount）
+### 2. 解包 `OS3.0.308.0.WNNCNXM` 线刷包（免 root / 免 loop mount）
 ```bash
-# 假设线刷包在 Windows D 盘，例如 /mnt/d/rothko_images_OS3.0.308.0.WNNCNXM_...tgz（或已解压的 images 目录）
 bash scripts/unpack-hyperos.sh \
-  --input /mnt/d/你的308线刷包.tgz \
+  --input /path/to/rothko_images_OS3.0.308.0.WNNCNXM_*.tgz \
   --output ~/rothko-stock-308
 ```
 
-### 4. 运行 `check-308` 差异体检
-本地直接跑或通过 GitHub Actions 触发 `Build PixelOS seventeen (rothko)` -> `action: check-308`：
-
+### 3. 严格校验解包物料与全部二进制/正则 fixup
 ```bash
-python3 scripts/check-308-diff.py \
+python3 scripts/prepare-local-inputs.py \
+  --verify-only \
   --stock-root ~/rothko-stock-308 \
-  --json-out reports/check-308-report.json \
-  --markdown-out reports/check-308-report.md \
-  --fail-on-fixup-error
+  --json-out reports/verify-stock-308.json \
+  --markdown-out reports/verify-stock-308.md
 ```
 
-脚本会对比 `308` 与 `307` 哈希锁（忽略已剔除的 4 个 CN GMS 文件），并对发生变化的 `displayfeature`、`vibrator`、`nfc`、`allocator_v2`、`tinyxml2` 等关键魔改二进制**实际干跑一次 patcher**，确认无指令/符号偏移失效后再进入同步与编译阶段。
+### 4. 同步 PixelOS `seventeen`、合入补丁并提取私有物料
+```bash
+mkdir -p ~/pixelos/.repo/local_manifests
+cd ~/pixelos
+repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs --depth=1
+cp -f ~/rothko-pixelos/local_manifests/rothko.xml .repo/local_manifests/rothko.xml
+repo sync -c --no-clone-bundle --no-tags --force-sync --optimized-fetch --prune -j4
+
+cd ~/rothko-pixelos
+python3 scripts/stage-rothko-trees.py --source-root ~/pixelos
+python3 scripts/apply-pixelos-patches.py --source-root ~/pixelos
+python3 scripts/prepare-local-inputs.py \
+  --source-root ~/pixelos \
+  --stock-root ~/rothko-stock-308 \
+  --finalize-patchelf-lock
+```
