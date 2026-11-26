@@ -340,10 +340,33 @@ jobs:
           fi
 
           OUT_PRODUCT="${OUT_DIR:-${SOURCE_DIR}/out}/target/product/rothko"
+          REPORT_DIR="${GITHUB_WORKSPACE}/reports/build"
+          mkdir -p "${REPORT_DIR}"
+          cp -f "${OUT_PRODUCT}"/installed-files*.txt "${REPORT_DIR}/" 2>/dev/null || true
+
+          DYN_BYTES=0
+          for img in system.img system_ext.img product.img vendor.img odm.img system_dlkm.img vendor_dlkm.img odm_dlkm.img; do
+            if [[ -f "${OUT_PRODUCT}/${img}" ]]; then
+              DYN_BYTES=$((DYN_BYTES + $(stat -c%s "${OUT_PRODUCT}/${img}")))
+            fi
+          done
+          DYN_GIB="$(awk -v b="${DYN_BYTES}" 'BEGIN {printf "%.2f", b / 1024 / 1024 / 1024}')"
+
           {
             echo "## Build Complete (\`${TARGET}\` / \`${VARIANT}\`)"
             echo ""
-            echo "Output directory: \`${OUT_PRODUCT}\`"
+            echo "- Output directory: \`${OUT_PRODUCT}\`"
+            echo "- Dynamic partitions total: \`${DYN_GIB} GiB\` (budget: \`< 8.99 GiB\`)"
             echo ""
+            echo '```'
             ls -lh "${OUT_PRODUCT}"/PixelOS_*.zip "${OUT_PRODUCT}"/*.img 2>/dev/null || true
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build installed-files manifests
+        if: (inputs.action == 'build-only' || inputs.action == 'full-build') && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-manifests-${{ github.run_number }}
+          path: reports/build/
+          if-no-files-found: ignore

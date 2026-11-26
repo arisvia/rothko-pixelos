@@ -58,6 +58,7 @@ ${SUDO} DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommend
   lz4 \
   openjdk-21-jdk-headless \
   p7zip-full \
+  pigz \
   pngcrush \
   python-is-python3 \
   python3 \

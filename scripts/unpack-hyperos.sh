@@ -181,28 +181,22 @@ extract_apex_payload() {
 # 1. Locate or extract fastboot images (super.img, boot.img, vendor_boot.img, dtbo.img)
 # ---------------------------------------------------------------------------
 SRC_IMAGES_DIR=""
+EXTRACTED_FROM_ARCHIVE=false
 if [[ -f "${INPUT}" ]]; then
-  echo "==> Extracting required fastboot images from archive: ${INPUT}"
+  echo "==> Extracting required fastboot images from archive (single-pass): ${INPUT}"
   mkdir -p "${WORK_DIR}/archive"
-  # Discover exact member paths inside the archive
-  MEMBERS=()
-  while IFS= read -r member; do
-    case "${member}" in
-      */images/super.img|images/super.img|super.img|\
-      */images/boot.img|images/boot.img|boot.img|\
-      */images/vendor_boot.img|images/vendor_boot.img|vendor_boot.img|\
-      */images/dtbo.img|images/dtbo.img|dtbo.img)
-        MEMBERS+=("${member}")
-        ;;
-    esac
-  done < <(tar -tf "${INPUT}")
-
-  if [[ ${#MEMBERS[@]} -lt 4 ]]; then
-    echo "ERROR: Archive does not contain all required images (super.img, boot.img, vendor_boot.img, dtbo.img). Found: ${MEMBERS[*]:-none}" >&2
-    exit 1
+  TAR_COMPRESS_ARGS=()
+  if command -v pigz >/dev/null 2>&1; then
+    MAGIC_HEX="$(python3 -c 'import sys; print(open(sys.argv[1],"rb").read(2).hex())' "${INPUT}")"
+    if [[ "${MAGIC_HEX}" == "1f8b" ]]; then
+      echo "    Using pigz for multi-threaded gzip decompression..."
+      TAR_COMPRESS_ARGS=(-I pigz)
+    fi
   fi
-  tar -xf "${INPUT}" -C "${WORK_DIR}/archive" "${MEMBERS[@]}"
+  tar "${TAR_COMPRESS_ARGS[@]}" --no-anchored -xf "${INPUT}" -C "${WORK_DIR}/archive" \
+    super.img boot.img vendor_boot.img dtbo.img
   SRC_IMAGES_DIR="$(dirname "$(find "${WORK_DIR}/archive" -name super.img -type f | head -n 1)")"
+  EXTRACTED_FROM_ARCHIVE=true
 elif [[ -d "${INPUT}" ]]; then
   if [[ -f "${INPUT}/super.img" ]]; then
     SRC_IMAGES_DIR="${INPUT}"
@@ -239,6 +233,9 @@ SUPER_RAW="${WORK_DIR}/super.raw.img"
 if is_sparse_img "${SUPER_SRC}"; then
   echo "==> Converting sparse super.img -> raw image (this may take 1-2 minutes)..."
   simg2img "${SUPER_SRC}" "${SUPER_RAW}"
+  if [[ "${EXTRACTED_FROM_ARCHIVE}" == true && "${KEEP_INTERMEDIATE}" != true ]]; then
+    rm -f "${SUPER_SRC}"
+  fi
 else
   echo "==> super.img is already raw"
   ln -s "${SUPER_SRC}" "${SUPER_RAW}"
