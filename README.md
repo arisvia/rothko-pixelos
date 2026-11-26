@@ -15,7 +15,7 @@
 | `local_manifests/rothko.xml` | 补充 PixelOS 缺失的 3 个固定 commit 依赖仓：`device/mediatek/sepolicy_vndr`、`hardware/mediatek`、`hardware/xiaomi` |
 | `patches/` | 14 组基于 `PixelOS-AOSP` `seventeen` 干净 `git am --3way` 合入的平台补丁（跳过 `lineage-sdk` / `LineageParts`；`packages/apps/Settings` 已剥离 `ColorMode*`） |
 | `scripts/` | Ubuntu 24.04 环境初始化、免 root HyperOS 解包、树同步、补丁合入与 `OS3.0.308.0.WNNCNXM` 严格校验/物料提取脚本 |
-| `.github/workflows/build-pixelos.yml` | 手动触发（`workflow_dispatch`）的 Self-hosted Runner 工作流，支持 `verify-stock` / `sync-and-patch` / `extract-only` / `build-only` / `full-build` |
+| `.github/workflows/build-pixelos.yml` | 手动触发（`workflow_dispatch`）的 Self-hosted Runner 工作流，支持 `check-env` / `verify-stock` / `sync-and-patch` / `extract-only` / `build-only` / `full-build` |
 | `ROADMAP.md` | 首版纯净起机验收与后续零 APK 增强、极简 Pixel 风格设置插件的分阶段规划 |
 
 ---
@@ -41,8 +41,8 @@
 
 ## 快速上手（Linux / Cloud Runner 或 WSL2）
 
-### 1. 初始化 Ubuntu 24.04 编译环境
-> 若使用 WSL2，源码目录（`~/pixelos`）与解包目录（`~/rothko-stock-308`）必须位于 WSL2 原生 ext4 文件系统下，**不要**放在 `/mnt/c` 或 `/mnt/d`；32 GB 宿主机建议 `.wslconfig` 设为 `memory=22GB`、`swap=32GB`、`processors=10`、`sparseVhd=true`。
+### 1. 初始化 Ubuntu 24.04 / 26.04 编译环境
+> 若使用 WSL2，源码目录（`~/pixelos`）与解包目录（`~/rothko-stock-308`）必须位于 WSL2 原生 ext4 文件系统下，**不要**放在 `/mnt/c` 或 `/mnt/d`；32 GB 宿主机建议 `.wslconfig` 的 `[wsl2]` 段设为 `memory=24GB`、`swap=32GB`、`processors=16`，`[experimental]` 段设为 `sparseVhd=true`。
 
 ```bash
 git clone https://github.com/arisvia/rothko-pixelos.git ~/rothko-pixelos

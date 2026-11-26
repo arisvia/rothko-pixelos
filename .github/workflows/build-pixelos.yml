@@ -9,6 +9,7 @@ on:
         required: true
         default: "verify-stock"
         options:
+          - check-env
           - verify-stock
           - sync-and-patch
           - extract-only
@@ -82,6 +83,7 @@ env:
 jobs:
   pixelos:
     runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 720
     steps:
       - name: Checkout rothko-pixelos repository
         uses: actions/checkout@v4
@@ -101,6 +103,24 @@ jobs:
               echo "${p}"
             fi
           }
+          check_native_fs() {
+            local label="$1"
+            local target="$2"
+            local probe="${target}"
+            while [[ ! -e "${probe}" && "${probe}" != "/" ]]; do
+              probe="$(dirname "${probe}")"
+            done
+            local fstype
+            fstype="$(stat -f -c %T "${probe}" 2>/dev/null || echo unknown)"
+            echo "${label} fs: ${fstype} (${target})"
+            case "${fstype}" in
+              v9fs|9p|fuseblk|ntfs*|msdos|smb*|cifs)
+                echo "ERROR: ${label} (${target}) is on non-native filesystem '${fstype}'. Move it to native Linux ext4 (e.g. under ~/)." >&2
+                exit 1
+                ;;
+            esac
+          }
+
           SOURCE_DIR="$(expand_path "${{ inputs.source_dir }}")"
           STOCK_ROOT="$(expand_path "${{ inputs.stock_root }}")"
           OUT_DIR_VAL="$(expand_path "${{ inputs.out_dir }}")"
@@ -119,8 +139,56 @@ jobs:
           echo "Source dir:   ${SOURCE_DIR}"
           echo "Stock root:   ${STOCK_ROOT}"
           echo "Out dir:      ${OUT_DIR_VAL:-<default>}"
+          uname -a
+          echo "CPU threads:  $(nproc)"
           free -h
-          df -h "${HOME}"
+          df -Th "${HOME}"
+
+          check_native_fs "Source dir" "${SOURCE_DIR}"
+          check_native_fs "Stock root" "${STOCK_ROOT}"
+          if [[ -n "${OUT_DIR_VAL}" ]]; then
+            check_native_fs "Out dir" "${OUT_DIR_VAL}"
+          fi
+
+          REQ_TOOLS=(git git-lfs repo python3 java rsync simg2img fsck.erofs debugfs lz4 zstd cpio unzip)
+          if [[ "${{ inputs.use_ccache }}" == "true" ]]; then
+            REQ_TOOLS+=(ccache)
+          fi
+          MISSING=()
+          for cmd in "${REQ_TOOLS[@]}"; do
+            if ! command -v "${cmd}" >/dev/null 2>&1; then
+              MISSING+=("${cmd}")
+            fi
+          done
+          if [[ ${#MISSING[@]} -gt 0 ]]; then
+            echo "ERROR: Missing required host tools on runner: ${MISSING[*]}" >&2
+            echo "Run scripts/wsl-setup.sh on the runner host first." >&2
+            exit 1
+          fi
+          echo "All required host tools present: ${REQ_TOOLS[*]}"
+
+          if [[ "${{ inputs.action }}" == "check-env" ]]; then
+            SOURCE_STATE="not initialized"
+            [[ -e "${SOURCE_DIR}/.repo/manifest.xml" ]] && SOURCE_STATE="repo initialized"
+            STOCK_STATE="not unpacked"
+            [[ -f "${STOCK_ROOT}/unpack-summary.txt" && -d "${STOCK_ROOT}/dump" ]] && STOCK_STATE="unpacked & ready"
+            {
+              echo "## Runner Preflight Check (\`$(hostname)\`)"
+              echo ""
+              echo "- **Kernel**: \`$(uname -r)\` | **CPU**: \`$(nproc)\` threads"
+              echo "- **Memory / Swap**:"
+              echo '```'
+              free -h
+              echo '```'
+              echo '- **Disk (`~`)**:'
+              echo '```'
+              df -Th "${HOME}"
+              echo '```'
+              echo "- **Required tools**: all present (\`${REQ_TOOLS[*]}\`)"
+              echo "- **Source dir** (\`${SOURCE_DIR}\`): ${SOURCE_STATE}"
+              echo "- **Stock root** (\`${STOCK_ROOT}\`): ${STOCK_STATE}"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Unpack OS3.0.308.0 HyperOS fastboot package (if needed)
         if: inputs.action == 'verify-stock' || inputs.action == 'extract-only' || inputs.action == 'full-build'
@@ -129,16 +197,21 @@ jobs:
           set -euo pipefail
           STOCK_ROOT="${{ steps.cfg.outputs.stock_root }}"
           FASTBOOT_IN="${{ steps.cfg.outputs.fastboot_input }}"
-          if [[ -d "${STOCK_ROOT}/dump" && -d "${STOCK_ROOT}/artifacts" && -d "${STOCK_ROOT}/bt-lib64" ]]; then
+          if [[ -f "${STOCK_ROOT}/unpack-summary.txt" && -d "${STOCK_ROOT}/dump" && -d "${STOCK_ROOT}/artifacts" && -d "${STOCK_ROOT}/images" && -d "${STOCK_ROOT}/bt-lib64" ]]; then
             echo "Found existing unpacked stock root at ${STOCK_ROOT}; skipping unpack."
             exit 0
           fi
           if [[ -z "${FASTBOOT_IN}" ]]; then
-            echo "ERROR: ${STOCK_ROOT} is not unpacked yet and fastboot_input was not provided." >&2
+            echo "ERROR: ${STOCK_ROOT} is not unpacked completely yet and fastboot_input was not provided." >&2
             echo "Either run scripts/unpack-hyperos.sh locally first, or pass fastboot_input." >&2
             exit 1
           fi
-          bash scripts/unpack-hyperos.sh --input "${FASTBOOT_IN}" --output "${STOCK_ROOT}"
+          UNPACK_ARGS=(--input "${FASTBOOT_IN}" --output "${STOCK_ROOT}")
+          if [[ -e "${STOCK_ROOT}" ]]; then
+            echo "Found incomplete directory at ${STOCK_ROOT}; recreating with --force..."
+            UNPACK_ARGS+=(--force)
+          fi
+          bash scripts/unpack-hyperos.sh "${UNPACK_ARGS[@]}"
 
       - name: Verify OS3.0.308.0 stock dump & fixups
         if: inputs.action == 'verify-stock'
@@ -167,13 +240,26 @@ jobs:
           set -euo pipefail
           SOURCE_DIR="${{ steps.cfg.outputs.source_dir }}"
           mkdir -p "${SOURCE_DIR}"
-          if [[ ! -d "${SOURCE_DIR}/.repo" ]]; then
+
+          # Ensure headless self-hosted runners never block or fail in `repo init`
+          if [[ -z "$(git config --global --get user.name || true)" ]]; then
+            git config --global user.name "Rothko PixelOS Builder"
+          fi
+          if [[ -z "$(git config --global --get user.email || true)" ]]; then
+            git config --global user.email "builder@rothko-pixelos.local"
+          fi
+          if [[ -z "$(git config --global --get color.ui || true)" ]]; then
+            git config --global color.ui false
+          fi
+          git lfs install --skip-repo >/dev/null 2>&1 || true
+
+          if [[ ! -e "${SOURCE_DIR}/.repo/manifest.xml" ]]; then
             echo "==> Initializing PixelOS seventeen repo..."
             INIT_ARGS=(-u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --git-lfs)
             if [[ "${{ inputs.shallow_sync }}" == "true" ]]; then
               INIT_ARGS+=(--depth=1)
             fi
-            (cd "${SOURCE_DIR}" && repo init "${INIT_ARGS[@]}")
+            (cd "${SOURCE_DIR}" && repo init "${INIT_ARGS[@]}" </dev/null)
           fi
           mkdir -p "${SOURCE_DIR}/.repo/local_manifests"
           cp -f local_manifests/rothko.xml "${SOURCE_DIR}/.repo/local_manifests/rothko.xml"
