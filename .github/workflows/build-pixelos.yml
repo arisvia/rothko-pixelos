@@ -263,8 +263,64 @@ jobs:
           fi
           mkdir -p "${SOURCE_DIR}/.repo/local_manifests"
           cp -f local_manifests/rothko.xml "${SOURCE_DIR}/.repo/local_manifests/rothko.xml"
-          echo "==> Syncing PixelOS source tree..."
-          (cd "${SOURCE_DIR}" && repo sync -c --no-clone-bundle --no-tags --force-sync --optimized-fetch --prune -j4)
+
+          # Clean any stale git lock files left by an earlier interrupted sync
+          find "${SOURCE_DIR}/.repo" -name '*.lock' -delete 2>/dev/null || true
+
+          # Auto-probe fast AOSP mirrors (TUNA -> USTC) that carry the exact manifest default tag
+          AOSP_MIRROR=""
+          DEFAULT_REV="$(grep -oE 'revision="refs/tags/[^"]+"' "${SOURCE_DIR}/.repo/manifests/default.xml" 2>/dev/null | head -n 1 | cut -d'"' -f2 || true)"
+          if [[ -n "${DEFAULT_REV}" ]]; then
+            echo "==> Probing AOSP mirrors for ${DEFAULT_REV}..."
+            for cand in "https://mirrors.tuna.tsinghua.edu.cn/git/AOSP/" "https://mirrors.ustc.edu.cn/aosp/"; do
+              if timeout 10 git ls-remote "${cand}platform/build" "${DEFAULT_REV}" 2>/dev/null | grep -q "${DEFAULT_REV}"; then
+                AOSP_MIRROR="${cand}"
+                echo "    Using AOSP mirror: ${AOSP_MIRROR}"
+                break
+              else
+                echo "    Mirror ${cand} does not carry ${DEFAULT_REV} (or unreachable); skipping."
+              fi
+            done
+          fi
+
+          PROGRESS_PID=""
+          cleanup_sync() {
+            if [[ -n "${PROGRESS_PID}" ]]; then
+              kill "${PROGRESS_PID}" 2>/dev/null || true
+            fi
+            if [[ -n "${AOSP_MIRROR}" ]]; then
+              git config --global --unset-all "url.${AOSP_MIRROR}.insteadOf" 2>/dev/null || true
+            fi
+          }
+          trap cleanup_sync EXIT
+
+          if [[ -n "${AOSP_MIRROR}" ]]; then
+            git config --global --replace-all "url.${AOSP_MIRROR}.insteadOf" "https://android.googlesource.com/"
+          fi
+
+          (
+            while true; do
+              sleep 60
+              SZ="$(du -sh "${SOURCE_DIR}" 2>/dev/null | awk '{print $1}')"
+              REPOS="$(find "${SOURCE_DIR}/.repo/projects" -name '*.git' 2>/dev/null | wc -l || echo 0)"
+              echo "[sync-progress $(date +%H:%M:%S)] ${SOURCE_DIR}: ${SZ} (${REPOS} git repos fetched)"
+            done
+          ) &
+          PROGRESS_PID=$!
+
+          SYNC_ARGS=(sync -c --no-clone-bundle --no-tags --force-sync --optimized-fetch --prune -j4)
+          echo "==> Syncing PixelOS source tree (current size: $(du -sh "${SOURCE_DIR}" 2>/dev/null | awk '{print $1}'))..."
+          if ! (cd "${SOURCE_DIR}" && repo "${SYNC_ARGS[@]}"); then
+            if [[ -n "${AOSP_MIRROR}" ]]; then
+              echo "==> Mirror sync reported missing/failed repos; falling back to official android.googlesource.com for remaining delta..."
+              git config --global --unset-all "url.${AOSP_MIRROR}.insteadOf" 2>/dev/null || true
+              AOSP_MIRROR=""
+              find "${SOURCE_DIR}/.repo" -name '*.lock' -delete 2>/dev/null || true
+              (cd "${SOURCE_DIR}" && repo "${SYNC_ARGS[@]}")
+            else
+              exit 1
+            fi
+          fi
 
       - name: Stage rothko device/vendor/kernel trees
         if: inputs.action == 'sync-and-patch' || inputs.action == 'extract-only' || inputs.action == 'build-only' || inputs.action == 'full-build'
