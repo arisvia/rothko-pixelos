@@ -126,7 +126,12 @@ def extract_partition(f, part: dict, extents: list[dict], out_path: Path) -> int
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("super_img", type=Path, help="Raw (unsparsed) super.img path")
-    parser.add_argument("output_dir", type=Path, help="Directory to write extracted partition images")
+    parser.add_argument(
+        "output_dir",
+        type=Path,
+        nargs="?",
+        help="Directory to write extracted partition images (required unless --list)",
+    )
     parser.add_argument("--slot", type=int, default=0, help="Metadata slot index (default: 0)")
     parser.add_argument(
         "--partition",
@@ -136,6 +141,9 @@ def main() -> int:
     )
     parser.add_argument("--list", action="store_true", help="List partitions without extracting")
     args = parser.parse_args()
+
+    if not args.list and args.output_dir is None:
+        parser.error("output_dir is required unless --list is specified")
 
     wanted = set(args.partitions) if args.partitions else None
 
