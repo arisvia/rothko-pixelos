@@ -98,7 +98,7 @@ jobs:
             if [[ "${p}" == "~" ]]; then
               echo "${HOME}"
             elif [[ "${p}" == "~/"* ]]; then
-              echo "${HOME}/${p#~/}"
+              echo "${HOME}/${p:2}"
             else
               echo "${p}"
             fi
