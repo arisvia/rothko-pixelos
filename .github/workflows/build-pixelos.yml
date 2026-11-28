@@ -297,6 +297,10 @@ jobs:
           if [[ -n "${AOSP_MIRROR}" ]]; then
             git config --global --replace-all "url.${AOSP_MIRROR}.insteadOf" "https://android.googlesource.com/"
           fi
+          # Avoid curl 92 HTTP/2 stream CANCEL errors on large proxied GitHub/GitLab repos
+          git config --global http.https://github.com.version HTTP/1.1
+          git config --global http.https://gitlab.com.version HTTP/1.1
+          git config --global http.postBuffer 524288000
 
           (
             while true; do
@@ -308,7 +312,7 @@ jobs:
           ) &
           PROGRESS_PID=$!
 
-          SYNC_ARGS=(sync -c --no-clone-bundle --no-tags --force-sync --optimized-fetch --prune -j4)
+          SYNC_ARGS=(sync -c --no-clone-bundle --no-tags --force-sync --optimized-fetch --prune --retry-fetches=3 -j4)
           echo "==> Syncing PixelOS source tree (current size: $(du -sh "${SOURCE_DIR}" 2>/dev/null | awk '{print $1}'))..."
           if ! (cd "${SOURCE_DIR}" && repo "${SYNC_ARGS[@]}"); then
             if [[ -n "${AOSP_MIRROR}" ]]; then
