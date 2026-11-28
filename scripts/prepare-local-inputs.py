@@ -494,11 +494,28 @@ def populate_vendor_blobs(
             mode = int(mode_str, 8) if mode_str else (staged_file.stat().st_mode & 0o777)
             copy_file_with_mode(staged_file, vendor / "proprietary" / safe_rel(rel_dst), mode)
 
+        import difflib
+
+        mismatched_mks: list[str] = []
         for mk_name in ("Android.bp", "Android.mk", "rothko-vendor.mk", "BoardConfigVendor.mk"):
             gen_path = stage / mk_name
             ref_path = vendor / mk_name
             if gen_path.is_file() and ref_path.is_file() and sha256_file(gen_path) != sha256_file(ref_path):
-                raise RuntimeError(f"Generated vendor metadata differs from repo reference: {mk_name}")
+                mismatched_mks.append(mk_name)
+                diff_lines = list(
+                    difflib.unified_diff(
+                        ref_path.read_text(encoding="utf-8", errors="replace").splitlines(),
+                        gen_path.read_text(encoding="utf-8", errors="replace").splitlines(),
+                        fromfile=f"repo/{mk_name}",
+                        tofile=f"generated/{mk_name}",
+                        lineterm="",
+                    )
+                )
+                print(f"=== DIFF {mk_name} ({len(diff_lines)} lines, showing first 120) ===", file=sys.stderr)
+                for dl in diff_lines[:120]:
+                    print(dl, file=sys.stderr)
+        if mismatched_mks:
+            raise RuntimeError(f"Generated vendor metadata differs from repo reference: {', '.join(mismatched_mks)}")
 
         if finalize_patchelf_lock and finalized_hashes:
             for dst, (post_sha, post_bytes) in finalized_hashes.items():
