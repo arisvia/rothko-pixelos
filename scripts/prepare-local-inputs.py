@@ -434,7 +434,12 @@ def populate_vendor_blobs(
         eu_mod.device_path = str(device)
         eu_mod.parse(regenerate=False, section=None)
 
-        selected = {f.dst for f in eu_mod.proprietary_files.file_list.files}
+        pf_entries = (
+            eu_mod.proprietary_files
+            if isinstance(eu_mod.proprietary_files, list)
+            else [eu_mod.proprietary_files]
+        )
+        selected = {f.dst for pf in pf_entries for f in pf.file_list.files}
         if selected != expected_all:
             missing = expected_all - selected
             extra = selected - expected_all
