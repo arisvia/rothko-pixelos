@@ -33358,9 +33358,6 @@ android_app_import {
     product_specific: true,
 }
 
-
-
-
 prebuilt_etc {
     name: "libTrueSight.so",
     owner: "xiaomi",
