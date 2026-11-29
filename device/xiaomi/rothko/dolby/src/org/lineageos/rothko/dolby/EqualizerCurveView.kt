@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -63,6 +64,8 @@ class EqualizerCurveView(context: Context, attrs: AttributeSet? = null) : View(c
         return plot.left + (fraction * plot.width()).toFloat()
     }
     private fun y(step: Int) = plot.centerY() - step / 12f * plot.height() / 2
+    private fun sp(value: Float) =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val d = density
@@ -72,7 +75,7 @@ class EqualizerCurveView(context: Context, attrs: AttributeSet? = null) : View(c
         paint.color = surface
         paint.style = Paint.Style.FILL
         canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 24*d, 24*d, paint)
-        paint.textSize = 13 * resources.displayMetrics.scaledDensity
+        paint.textSize = sp(13f)
         paint.color = foreground
         paint.alpha = 190
         canvas.drawText(context.getString(R.string.dolby_band_value,
@@ -111,7 +114,7 @@ class EqualizerCurveView(context: Context, attrs: AttributeSet? = null) : View(c
         }
         paint.color = foreground
         paint.alpha = 160
-        paint.textSize = 11 * resources.displayMetrics.scaledDensity
+        paint.textSize = sp(11f)
         canvas.drawText("47 Hz",plot.left, height-8*d,paint)
         canvas.drawText("1 kHz",plot.left+plot.width()*(ln(1000.0/47)/ln(19688.0/47)).toFloat(),height-8*d,paint)
         paint.textAlign = Paint.Align.RIGHT
@@ -159,12 +162,16 @@ class EqualizerCurveView(context: Context, attrs: AttributeSet? = null) : View(c
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
         info.className = "android.widget.SeekBar"
-        info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(
+        info.rangeInfo = AccessibilityNodeInfo.RangeInfo(
             AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT,0f,values.lastIndex.toFloat(),selected.toFloat())
         if (isEnabled) {
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS)
-            if (selected < values.lastIndex) info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-            if (selected > 0) info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+            if (selected < values.lastIndex) {
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+            }
+            if (selected > 0) {
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+            }
         }
     }
     override fun performAccessibilityAction(action: Int,args: Bundle?): Boolean {
@@ -196,7 +203,7 @@ class EqualizerCurveView(context: Context, attrs: AttributeSet? = null) : View(c
             else -> return super.onKeyDown(keyCode,event)
         }
         onSelection?.invoke(selected)
-        describe(); invalidate(); announceForAccessibility(contentDescription)
+        describe(); invalidate(); sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SELECTED)
         return true
     }
 }

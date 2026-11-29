@@ -86,7 +86,7 @@ jobs:
     timeout-minutes: 720
     steps:
       - name: Checkout rothko-pixelos repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Resolve paths & check environment
         id: cfg
@@ -227,7 +227,7 @@ jobs:
 
       - name: Upload verify-stock report artifact
         if: inputs.action == 'verify-stock' && always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: verify-stock-report-${{ github.run_number }}
           path: reports/
@@ -421,11 +421,11 @@ jobs:
             echo '```'
             ls -lh "${OUT_PRODUCT}"/PixelOS_*.zip "${OUT_PRODUCT}"/*.img 2>/dev/null || true
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload build installed-files manifests
         if: (inputs.action == 'build-only' || inputs.action == 'full-build') && success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-manifests-${{ github.run_number }}
           path: reports/build/
