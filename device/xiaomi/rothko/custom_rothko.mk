@@ -57,7 +57,8 @@ PRODUCT_PACKAGES := $(filter-out \
     ApertureLensLauncher \
     BasicDreams \
     BookmarkProvider \
-    PhotoTable, \
+    PhotoTable \
+    Stk, \
     $(PRODUCT_PACKAGES))
 
 # Enable PixelOS Updater (net.pixelos.ota) backed by arisvia/rothko-pixelos OTA JSON
