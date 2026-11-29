@@ -9,14 +9,14 @@
 ## Stock Input & Fixup Audit (`4,420 / 4,420` raw inputs verified, `0` missing)
 
 - **Device prebuilts (`device/xiaomi/rothko/device-prebuilts.json`)**: `778 / 778` inputs pinned and verified (`0` changed vs upstream base; all 3 `patchelf` targets unchanged).
-- **Vendor / ODM blobs (`vendor/xiaomi/rothko/PUBLIC_PROVENANCE.json` & `integration-metadata/vendor-payload-lock.json`)**: `3,057 / 3,057` stock SHA-256 inputs pinned and verified (CN GMS excluded).
-  - `3,049` payloads carry finalized post-fixup SHA-256 locks (`3,023` unchanged + `26` ordinary unmodified blobs updated to `308`).
-  - `8` changed critical `patchelf`-mutated ELFs (`audio.primary.mediatek.so`, `vendor.mediatek.hardware.pq_aidl-impl.so`, `libmialgoengine.so`, `libmtk-ril.so`, `libmtkmipc-ril.so`, `libaalservice.so`, `libmmlpqImpl.so`, `libpqconfig.so`) have raw `308` `stock_sha256` pinned under `pending_patchelf_308`; all 14 truly changed `.so` libraries match `vendor/xiaomi/rothko/Android.bp` `shared_libs` and `stock-runtime-compat.json` `DT_NEEDED` requirements (`100%`).
+- **Vendor / ODM blobs (`vendor/xiaomi/rothko/PUBLIC_PROVENANCE.json` & `integration-metadata/vendor-payload-lock.json`)**: `3,057 / 3,057` stock & post-fixup SHA-256 locks finalized (`baseline_status: fully-locked-308`, CN GMS excluded, `0` pending).
+  - All `8` `patchelf-0_18`-mutated ELFs (`audio.primary.mediatek.so`, `vendor.mediatek.hardware.pq_aidl-impl.so`, `libmialgoengine.so`, `libmtk-ril.so`, `libmtkmipc-ril.so`, `libaalservice.so`, `libmmlpqImpl.so`, `libpqconfig.so`) have finalized post-fixup SHA-256 locks verified against `DT_NEEDED` and `tinyxml2` isolation invariants.
 - **Kernel materials (`kernel-extraction/extraction-recipe.json`)**: `581 / 581` artifacts pinned and verified (`dtbo.img` + 5 `vendor_dlkm` `.ko` modules updated to `308`).
 - **LHDC BT APEX encoders (`integration-metadata/lhdc/SHA256SUMS`)**: `4 / 4` encoders pinned and verified.
 - **Fixup & patcher dry-run**: All binary patchers (`displayfeature`, `vibrator`, `nfc`, `audio_param`, `allocator_v2`, `tinyxml2_isolation`), all 5 `.rc`/VINTF regex fixups, and `beauty_region_fixup` passed validation against the unpacked `OS3.0.308.0.WNNCNXM` dump.
 
-## Pending Validation
+## Build & On-Device Runtime Acceptance (Milestone 1 Passed — 2026-11-29)
 
-- Finalizing the 8 `pending_patchelf_308` post-`patchelf-0_18` output SHA-256 locks on a Linux build host (`python3 scripts/prepare-local-inputs.py --source-root ... --stock-root ... --finalize-patchelf-lock`).
-- Full clean PixelOS `seventeen` source sync (`repo sync`), full `m images` / `m pixelos` build, and on-device runtime acceptance (see [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for inherited scenario-level test items).
+- **Clean full ROM build (`m pixelos` & `m images`, `userdebug`)**: Passed (`check-vintf-all`, `sepolicy_test`, compressed EROFS dynamic partitions `4.35 GiB < 8.99 GiB` budget, `0` device-tree Kotlin/CI warnings).
+- **Framework resource ID alignment**: Verified `0x0105027b = dimen/navigation_bar_frame_height` and `0x01050378 = dimen/taskbar_stashed_size` (0 offset) after suffixing the 5 private `core/res` symbols with `zzzz_rothko_*`.
+- **On-device runtime bringup (`rothko`, SELinux `Enforcing`)**: Verified first boot, 5G / voice / IMS, Wi-Fi & hotspot, Bluetooth, `MiuiCameraRothko`, Dolby Atmos, optical UDFPS & Face Unlock, `LiveDisplay` (`vendor.lineage.livedisplay-service.rothko`), gesture & 3-button navigation. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for remaining edge-case test items.

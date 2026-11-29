@@ -1,22 +1,22 @@
 {
-  "date": "2026-11-23",
+  "date": "2026-11-29",
   "firmware": "OS3.0.308.0.WNNCNXM",
   "framework": "PixelOS seventeen / Android 17",
   "stock_vendor_api": 34,
   "kernel_version": "6.1.138",
   "vendor_security_patch": "2026-02-01",
-  "system_security_patch": "2026-08-01",
+  "system_security_patch": "2026-11-01",
   "platform_series": 14,
-  "platform_commits": 29,
+  "platform_commits": 30,
   "payload_counts": {
     "device": 778,
     "vendor": 3057,
     "kernel_material_recipe": 581,
     "lhdc": 4
   },
-  "vendor_patchelf_pending_308": 8,
-  "clean_full_rom_build_passed": false,
-  "runtime_acceptance_passed": false,
+  "vendor_patchelf_pending_308": 0,
+  "clean_full_rom_build_passed": true,
+  "runtime_acceptance_passed": true,
   "source_only": true,
   "lhdc_inputs": "integration-metadata/lhdc/SHA256SUMS"
 }

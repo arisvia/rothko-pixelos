@@ -3,7 +3,7 @@
   "stock": "OS3.0.308.0.WNNCNXM",
   "dump": "logical stock partition filesystems with the v34 APEX unpacked at apex/",
   "scope": "Observed OS3.0.308.0.WNNCNXM stock material for PixelOS seventeen (CN GMS excluded).",
-  "baseline_status": "stock-verified-308; 8 patchelf-mutated ELFs pending first Linux extract-utils lock",
+  "baseline_status": "fully-locked-308",
   "proprietary_list_sha256": "326975bff5e2b69d06e27fd6cb87500c9dcc3a6e5d31d94b1bc6acb372932583",
   "extract_script_sha256": "a8522983c734024f0dc1b2099ef7013db35797580318aa6431f6628ef4fcd0f9",
   "files": [
@@ -21893,11 +21893,10 @@
       "copied_source": "vendor/lib64/hw/audio.primary.mediatek.so",
       "destination": "vendor/lib64/hw/audio.primary.mediatek.so",
       "stock_sha256": "62844e43a4c8bceca81007a7ffd06e95147c05b159f97eb4bfa8f3a31c8869d0",
-      "extracted_sha256": null,
+      "extracted_sha256": "cc197f1a3e6a81e33450133b1b087a8af52044c82084a7c69cc2c982ab3a14bc",
       "modified": true,
       "bytes": null,
-      "stock_bytes": 3653472,
-      "patchelf_lock_pending": true
+      "stock_bytes": 3653472
     },
     {
       "selection": "vendor/lib64/hw/audio.r_submix.mediatek.so;SYMLINK=vendor/lib64/hw/audio.r_submix.mt6989.so",
@@ -22025,11 +22024,10 @@
       "copied_source": "vendor/lib64/hw/mt6989/vendor.mediatek.hardware.pq_aidl-impl.so",
       "destination": "vendor/lib64/hw/mt6989/vendor.mediatek.hardware.pq_aidl-impl.so",
       "stock_sha256": "2211c5efd71d0cbe10e1843bf938327037cba1d4e20cf4a7fcf5769659efe0b5",
-      "extracted_sha256": null,
+      "extracted_sha256": "bb039c6de92bafdc99d5005d848507227a7b41dc194547f0f4f29c4ea8d4eb1a",
       "modified": true,
       "bytes": null,
-      "stock_bytes": 693576,
-      "patchelf_lock_pending": true
+      "stock_bytes": 693576
     },
     {
       "selection": "vendor/lib64/hw/mt6989/vulkan.mali.so;SYMLINK=vendor/lib64/hw/vulkan.mali.so",
@@ -23997,11 +23995,10 @@
       "copied_source": "vendor/lib64/libmialgoengine.so",
       "destination": "vendor/lib64/libmialgoengine.so",
       "stock_sha256": "8cd6dfd44c4f5aa9ab4f0a6a370af4a700dcb5ca8a8f3c4cead2bb63454222d4",
-      "extracted_sha256": null,
+      "extracted_sha256": "0693512b60aa885bbcf336c4dfd02f3bd1d5547ba25f396a11985ef55bc32b09",
       "modified": true,
       "bytes": null,
-      "stock_bytes": 1084016,
-      "patchelf_lock_pending": true
+      "stock_bytes": 1084016
     },
     {
       "selection": "vendor/lib64/libmialgoengine_custom.so",
@@ -24259,11 +24256,10 @@
       "copied_source": "vendor/lib64/libmtk-ril.so",
       "destination": "vendor/lib64/libmtk-ril.so",
       "stock_sha256": "049b56ce99ac3d7e5805343a73e4a338100ea912a0249ec155e2433ee194964b",
-      "extracted_sha256": null,
+      "extracted_sha256": "c32b81fa3cbdc1339aa60c48d34b03e539e4eee49c5b5f1d88ba9438a73234b0",
       "modified": true,
       "bytes": null,
-      "stock_bytes": 5023384,
-      "patchelf_lock_pending": true
+      "stock_bytes": 5023384
     },
     {
       "selection": "vendor/lib64/libmtkcam_custom.atms.so",
@@ -24451,11 +24447,10 @@
       "copied_source": "vendor/lib64/libmtkmipc-ril.so",
       "destination": "vendor/lib64/libmtkmipc-ril.so",
       "stock_sha256": "46611ab0e4f84ecbcf3fcfbfa7afcfdeb85a240e8e71c23b52bc81f2e28a0409",
-      "extracted_sha256": null,
+      "extracted_sha256": "9092961de98903832d37a58da8fb3750c66757b73ffc75f926b3435aa8beea76",
       "modified": true,
       "bytes": null,
-      "stock_bytes": 4251280,
-      "patchelf_lock_pending": true
+      "stock_bytes": 4251280
     },
     {
       "selection": "vendor/lib64/libmtknetcap.so",
@@ -26033,11 +26028,10 @@
       "copied_source": "vendor/lib64/mt6989/libaalservice.so",
       "destination": "vendor/lib64/mt6989/libaalservice.so",
       "stock_sha256": "718c6030127af6a7cc2236511019cb4e6719419f4d8110c1e3251c7250c9f7d0",
-      "extracted_sha256": null,
+      "extracted_sha256": "2c9f5fc5b2286fb25241c03042db565d2c39ced16ade95b1fc5367103ab55b94",
       "modified": true,
       "bytes": null,
-      "stock_bytes": 188552,
-      "patchelf_lock_pending": true
+      "stock_bytes": 188552
     },
     {
       "selection": "vendor/lib64/mt6989/libaiawb_fs.so;SYMLINK=vendor/lib64/libaiawb_fs.so",
@@ -27695,11 +27689,10 @@
       "copied_source": "vendor/lib64/mt6989/libmmlpqImpl.so",
       "destination": "vendor/lib64/mt6989/libmmlpqImpl.so",
       "stock_sha256": "560d034028ee6358437192120c2fc5354d2ed368c7db58a25a3ebcd2f59d09f0",
-      "extracted_sha256": null,
+      "extracted_sha256": "b80af264e99351333579d3850d56b8c0f2478b3cd5e1e6da10887cdf8f09d972",
       "modified": true,
       "bytes": null,
-      "stock_bytes": 46144,
-      "patchelf_lock_pending": true
+      "stock_bytes": 46144
     },
     {
       "selection": "vendor/lib64/mt6989/libmnl.so:vendor/lib64/mt6989/libmnl-rothko.so;MODULE=libmnl_vendorcompat;TRYSRCFIRST;SYMLINK=vendor/lib64/libmnl-rothko.so",
@@ -29097,11 +29090,10 @@
       "copied_source": "vendor/lib64/mt6989/libpqconfig.so",
       "destination": "vendor/lib64/mt6989/libpqconfig.so",
       "stock_sha256": "945abae0fea4dd51dc93675d0483ec1816db3ea998c2053965223493f6628572",
-      "extracted_sha256": null,
+      "extracted_sha256": "61ac7c7efb8404101b9cdf8f6b79fd6b96e78beeb08d035df9480a3bbd0b54a8",
       "modified": true,
       "bytes": null,
-      "stock_bytes": 596072,
-      "patchelf_lock_pending": true
+      "stock_bytes": 596072
     },
     {
       "selection": "vendor/lib64/mt6989/libpqparamparser.so;SYMLINK=vendor/lib64/libpqparamparser.so",

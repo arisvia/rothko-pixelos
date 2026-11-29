@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <algorithm>
 #include <charconv>
 #include <cstdint>
 #include <string>
@@ -41,8 +42,27 @@ namespace aidl::android::hardware::health {
 namespace {
 
 constexpr char kUsbRealType[] = "/sys/class/power_supply/usb/real_type";
+constexpr char kUsbPowerMax[] = "/sys/class/power_supply/usb/power_max";
+constexpr char kUsbApdoMax[] = "/sys/class/power_supply/usb/apdo_max";
+constexpr char kUsbQuickChargeType[] = "/sys/class/power_supply/usb/quick_charge_type";
 constexpr char kPdSourcePdo[] = "/sys/devices/platform/pd-adapter/Charging_Adapter/pd_adapter/pdo";
 constexpr int kMaxSourcePdos = 7;
+constexpr int kMaxReasonableWatts = 240;
+
+bool ReadSysfsInt(const char* path, int* value) {
+    std::string data;
+    if (!::android::base::ReadFileToString(path, &data)) {
+        return false;
+    }
+    data = ::android::base::Trim(data);
+    int parsed = 0;
+    const auto [end, error] = std::from_chars(data.data(), data.data() + data.size(), parsed, 10);
+    if (error != std::errc() || end != data.data() + data.size()) {
+        return false;
+    }
+    *value = parsed;
+    return true;
+}
 
 bool IsUsbPdConnected() {
     std::string type;
@@ -101,6 +121,49 @@ void UpdateUsbPdChargingCapability(HealthInfo& info) {
     }
 }
 
+void UpdateXiaomiFastChargingCapability(HealthInfo& info) {
+    if (!(info.chargerAcOnline || info.chargerUsbOnline) ||
+        info.batteryStatus != BatteryStatus::CHARGING) {
+        return;
+    }
+
+    int powerMaxWatts = 0;
+    int apdoMaxWatts = 0;
+    int quickChargeType = 0;
+    ReadSysfsInt(kUsbPowerMax, &powerMaxWatts);
+    ReadSysfsInt(kUsbApdoMax, &apdoMaxWatts);
+    ReadSysfsInt(kUsbQuickChargeType, &quickChargeType);
+
+    int negotiatedWatts = std::max(powerMaxWatts, apdoMaxWatts);
+    if (negotiatedWatts < 0 || negotiatedWatts > kMaxReasonableWatts) {
+        negotiatedWatts = 0;
+    }
+
+    // Fall back to a conservative 18W fast-charge floor only when the Xiaomi
+    // charger driver reports active quick charging without a wattage figure.
+    if (negotiatedWatts == 0 && quickChargeType >= 1) {
+        negotiatedWatts = 18;
+    }
+    if (negotiatedWatts <= 0) {
+        return;
+    }
+
+    const int64_t reportedPower = static_cast<int64_t>(info.maxChargingVoltageMicrovolts) *
+                                  info.maxChargingCurrentMicroamps;
+    const int64_t negotiatedPower =
+            static_cast<int64_t>(negotiatedWatts) * 1000000LL * 1000000LL;
+    if (negotiatedPower <= reportedPower) {
+        return;
+    }
+
+    // Map Xiaomi adapter wattage tiers to matching nominal V/I pairs:
+    // >=60W (67W/90W/120W HyperCharge) -> 20V, >=27W (33W/55W) -> 11V, else 9V.
+    const int volts = (negotiatedWatts >= 60) ? 20 : (negotiatedWatts >= 27 ? 11 : 9);
+    info.maxChargingVoltageMicrovolts = volts * 1000000;
+    info.maxChargingCurrentMicroamps =
+            static_cast<int>((static_cast<int64_t>(negotiatedWatts) * 1000000LL) / volts);
+}
+
 }  // namespace
 
 class RothkoHealth : public Health {
@@ -110,6 +173,7 @@ class RothkoHealth : public Health {
   protected:
     void UpdateHealthInfo(HealthInfo* health_info) override {
         UpdateUsbPdChargingCapability(*health_info);
+        UpdateXiaomiFastChargingCapability(*health_info);
 
         if (health_info->batteryLevel >= 100 ||
             health_info->batteryStatus == BatteryStatus::FULL) {

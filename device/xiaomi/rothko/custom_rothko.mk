@@ -59,3 +59,11 @@ PRODUCT_PACKAGES := $(filter-out \
     BookmarkProvider \
     PhotoTable, \
     $(PRODUCT_PACKAGES))
+
+# Enable PixelOS Updater (net.pixelos.ota) backed by arisvia/rothko-pixelos OTA JSON
+# and local update import for seamless A/B updates without touching LK/preloader.
+PRODUCT_PACKAGES += \
+    Updater
+
+PRODUCT_COPY_FILES += \
+    vendor/custom/config/permissions/privapp-permissions-custom.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/privapp-permissions-custom.xml
