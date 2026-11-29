@@ -6,8 +6,8 @@
     <bool name="config_displayBrightnessBucketsInDoze">true</bool>
     <!-- Factory board-temperature and safety-nits bounds apply to both SDR and HDR.
          Gallery's separate 37/35 C gate is for its explicit OEM boost request. -->
-    <string name="config_deviceSpecificBrightnessPolicy" translatable="false">org.lineageos.rothko.brightness.RothkoBrightnessPolicy</string>
-    <string name="config_deviceSpecificDozeBrightnessController" translatable="false">org.lineageos.rothko.brightness.RothkoDozeBrightnessController</string>
+    <string name="zzzz_rothko_deviceSpecificBrightnessPolicy" translatable="false">org.lineageos.rothko.brightness.RothkoBrightnessPolicy</string>
+    <string name="zzzz_rothko_deviceSpecificDozeBrightnessController" translatable="false">org.lineageos.rothko.brightness.RothkoDozeBrightnessController</string>
     <bool name="config_automatic_brightness_available">true</bool>
     <item name="config_screenBrightnessSettingMinimumFloat" type="dimen" format="float">0.000854597</item>
     <!-- DDC normalizes raw [min,max] to logical [0,1]. Stock dim/default are raw
@@ -22,8 +22,8 @@
     <item name="config_screenBrightnessSettingMaximumFloat" type="dimen" format="float">1.0</item>
     <!-- Previous project releases normalized this raw range to logical 0..1. Persist the
          domain with user brightness values before expanding it; new installs stay unset. -->
-    <item name="config_screenBrightnessLegacyBacklightMinimumFloat" type="dimen" format="float">0.000854597</item>
-    <item name="config_screenBrightnessLegacyBacklightMaximumFloat" type="dimen" format="float">0.499938</item>
+    <item name="zzzz_rothko_screenBrightnessLegacyBacklightMinimumFloat" type="dimen" format="float">0.000854597</item>
+    <item name="zzzz_rothko_screenBrightnessLegacyBacklightMaximumFloat" type="dimen" format="float">0.499938</item>
     <!-- Keep per-user raw-domain settings; do not restore a shared foldable-display nits value. -->
     <bool name="config_persistBrightnessNitsForDefaultDisplay">false</bool>
     <integer name="config_autoBrightnessBrighteningLightDebounce">1000</integer>

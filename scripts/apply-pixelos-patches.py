@@ -10,8 +10,10 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -40,16 +42,25 @@ def is_dirty(repo: Path) -> bool:
     return bool(status)
 
 
-def already_applied(repo: Path, expected_subjects: list[str]) -> bool:
+def applied_prefix_count(repo: Path, expected_subjects: list[str]) -> int:
     if not expected_subjects:
-        return False
+        return 0
     log = git_run(repo, ["log", "-n", str(max(20, len(expected_subjects) + 10)), "--format=%s"]).stdout.splitlines()
     # Match prefix because mbox Subject headers may be line-wrapped at ~72 chars
+    count = 0
     for subj in expected_subjects:
         prefix = subj[:50]
-        if not any(line.startswith(prefix) for line in log):
-            return False
-    return True
+        if any(line.startswith(prefix) for line in log):
+            count += 1
+        else:
+            break
+    return count
+
+
+def split_mbox_commits(mbox_path: Path) -> list[str]:
+    text = mbox_path.read_text(encoding="utf-8", errors="surrogateescape")
+    parts = re.split(r"(?m)(?=^From [0-9a-f]{40} )", text)
+    return [p for p in parts if p.strip()]
 
 
 def make_git_env() -> dict[str, str]:
@@ -105,13 +116,16 @@ def main() -> int:
             continue
 
         subjects = entry.get("commit_subjects", [])
-        if already_applied(repo, subjects):
+        prefix_applied = applied_prefix_count(repo, subjects)
+        if subjects and prefix_applied == len(subjects):
             print(f"[OK]      {rel_path} (already applied)")
             already_count += 1
             continue
 
+        remaining = len(subjects) - prefix_applied if subjects else entry["local_commits"]
+
         if args.require_applied:
-            errors.append(f"{rel_path}: patch series is NOT applied")
+            errors.append(f"{rel_path}: patch series is NOT fully applied ({prefix_applied}/{len(subjects)})")
             continue
 
         if is_dirty(repo):
@@ -119,12 +133,29 @@ def main() -> int:
             continue
 
         if args.check_only:
-            print(f"[PENDING] {rel_path} ({entry['local_commits']} commit(s) from {entry['file']})")
+            print(f"[PENDING] {rel_path} ({remaining} commit(s) remaining from {entry['file']})")
             pending_count += 1
             continue
 
-        print(f"[APPLY]   {rel_path} ({entry['local_commits']} commit(s))...")
-        res = git_run(repo, ["am", "--3way", str(mbox_path)], check=False, env=env)
+        if prefix_applied > 0:
+            chunks = split_mbox_commits(mbox_path)
+            if len(chunks) != len(subjects):
+                errors.append(
+                    f"{rel_path}: cannot apply incremental suffix (mbox has {len(chunks)} commits, index lists {len(subjects)})"
+                )
+                continue
+            print(f"[APPLY]   {rel_path} ({remaining} new commit(s), {prefix_applied} already applied)...")
+            with tempfile.NamedTemporaryFile("w", suffix=".mbox", encoding="utf-8", errors="surrogateescape", delete=False) as tf:
+                tf.write("".join(chunks[prefix_applied:]))
+                tmp_path = Path(tf.name)
+            try:
+                res = git_run(repo, ["am", "--3way", str(tmp_path)], check=False, env=env)
+            finally:
+                tmp_path.unlink(missing_ok=True)
+        else:
+            print(f"[APPLY]   {rel_path} ({entry['local_commits']} commit(s))...")
+            res = git_run(repo, ["am", "--3way", str(mbox_path)], check=False, env=env)
+
         if res.returncode != 0:
             git_run(repo, ["am", "--abort"], check=False, env=env)
             errors.append(

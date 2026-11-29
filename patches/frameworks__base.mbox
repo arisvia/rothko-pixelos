@@ -3661,3 +3661,165 @@ index 59310bfef134..b25bb520b8eb 100644
 -- 
 2.53.0
 
+From 0000000000000000000000000000000000000007 Mon Sep 17 00:00:00 2001
+From: Rothko PixelOS Builder <builder@rothko-pixelos.local>
+Date: Sun, 29 Nov 2026 09:10:00 +0800
+Subject: [PATCH 7/7] rothko: prefix private core/res symbols with zzzz_rothko_ to preserve framework-res IDs
+
+Adding c-prefixed private dimen/string resources into core/res shifts
+aapt2's alphabetically assigned internal 0x0104xxxx/0x0105xxxx IDs in
+framework-res.apk by +2/+3. Prebuilt Pixel APKs such as
+NexusLauncherRelease.apk reference @*android:dimen/taskbar_stashed_size
+and navigation_bar_frame_height by compiled ID, causing a 260px bottom
+navigation bar inset and off-screen 3-button navigation.
+
+Prefixing the 5 rothko-private core/res symbols with zzzz_rothko_ places
+them after all upstream AOSP resources (past zen_mode_*), restoring exact
+zero-offset ID alignment across framework-res.apk.
+
+Signed-off-by: Rothko PixelOS Builder <builder@rothko-pixelos.local>
+---
+ core/res/res/values/config.xml                                | 10 +++++-----
+ core/res/res/values/symbols.xml                               | 10 +++++-----
+ .../com/android/systemui/doze/DozeSensors.java                |  2 +-
+ .../server/display/DeviceDozeBrightnessController.java        |  2 +-
+ .../com/android/server/display/DisplayManagerService.java     |  4 ++--
+ .../server/display/brightness/DeviceBrightnessPolicy.java     |  2 +-
+ 6 files changed, 15 insertions(+), 15 deletions(-)
+
+diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
+--- a/core/res/res/values/config.xml
++++ b/core/res/res/values/config.xml
+@@ -1623,13 +1623,13 @@
+          The user is forbidden from setting the brightness above this level. -->
+     <item name="config_screenBrightnessSettingMaximumFloat" format="float" type="dimen">-2</item>
+ 
+     <!-- Opt-in for a default internal display whose previous ROM versions used a different
+          affine DDC raw backlight range. Values without stored range metadata are interpreted
+          in this legacy range; metadata and every user's brightness migrate together. Negative
+          values disable migration. Do not enable for even-dimmer/non-affine brightness maps. -->
+-    <item name="config_screenBrightnessLegacyBacklightMinimumFloat" format="float" type="dimen">-2</item>
+-    <item name="config_screenBrightnessLegacyBacklightMaximumFloat" format="float" type="dimen">-2</item>
++    <item name="zzzz_rothko_screenBrightnessLegacyBacklightMinimumFloat" format="float" type="dimen">-2</item>
++    <item name="zzzz_rothko_screenBrightnessLegacyBacklightMaximumFloat" format="float" type="dimen">-2</item>
+ 
+     <!-- Default screen brightness setting set.
+          -2 is invalid so setting will resort to int value specified above.
+          Must be in the range specified by minimum and maximum. -->
+@@ -3012,10 +3012,10 @@
+     <!-- Doze: should the TYPE_PICK_UP_GESTURE sensor be used as a pulse signal. -->
+     <bool name="config_dozePulsePickup">false</bool>
+ 
+     <!-- Optional pickup string type. Empty keeps the standard one-shot sensor.
+          A wake-up special-trigger sensor may be selected when values[0] == 1
+          denotes pickup; other values are ignored and software proximity is checked. -->
+-    <string name="config_dozePickupSensorType" translatable="false"></string>
++    <string name="zzzz_rothko_dozePickupSensorType" translatable="false"></string>
+ 
+     <!-- Type of the double tap sensor. Empty if double tap is not supported. -->
+     <string name="config_dozeDoubleTapSensorType" translatable="false"></string>
+@@ -5629,12 +5629,12 @@
+          or empty if the default should be used. -->
+     <string translatable="false" name="config_deviceSpecificDisplayAreaPolicyProvider"></string>
+ 
+     <!-- Optional system-server implementation of DeviceBrightnessPolicy; empty on other devices. -->
+-    <string translatable="false" name="config_deviceSpecificBrightnessPolicy"></string>
++    <string translatable="false" name="zzzz_rothko_deviceSpecificBrightnessPolicy"></string>
+ 
+     <!-- Optional controller for a panel's dedicated doze backlight route. -->
+-    <string translatable="false" name="config_deviceSpecificDozeBrightnessController"></string>
++    <string translatable="false" name="zzzz_rothko_deviceSpecificDozeBrightnessController"></string>
+ 
+     <!-- Class name of the device specific implementation of DeviceStatePolicy.Provider
+         or empty if the default should be used. -->
+     <string translatable="false" name="config_deviceSpecificDeviceStatePolicyProvider"></string>
+diff --git a/core/res/res/values/symbols.xml b/core/res/res/values/symbols.xml
+--- a/core/res/res/values/symbols.xml
++++ b/core/res/res/values/symbols.xml
+@@ -2273,8 +2273,8 @@
+   <java-symbol type="integer" name="config_screenBrightnessCapForWearBedtimeMode" />
+   <java-symbol type="dimen" name="config_screenBrightnessSettingMinimumFloat" />
+   <java-symbol type="dimen" name="config_screenBrightnessSettingMaximumFloat" />
+-  <java-symbol type="dimen" name="config_screenBrightnessLegacyBacklightMinimumFloat" />
+-  <java-symbol type="dimen" name="config_screenBrightnessLegacyBacklightMaximumFloat" />
++  <java-symbol type="dimen" name="zzzz_rothko_screenBrightnessLegacyBacklightMinimumFloat" />
++  <java-symbol type="dimen" name="zzzz_rothko_screenBrightnessLegacyBacklightMaximumFloat" />
+   <java-symbol type="dimen" name="config_screenBrightnessSettingDefaultFloat" />
+   <java-symbol type="dimen" name="config_screenBrightnessDozeFloat" />
+   <java-symbol type="dimen" name="config_screenBrightnessDimFloat" />
+@@ -3803,7 +3803,7 @@
+   <java-symbol type="array" name="config_emergency_iso_country_codes" />
+ 
+   <java-symbol type="string" name="config_dozeDoubleTapSensorType" />
+-  <java-symbol type="string" name="config_dozePickupSensorType" />
++  <java-symbol type="string" name="zzzz_rothko_dozePickupSensorType" />
+   <java-symbol type="string" name="config_dozeTapSensorType" />
+   <java-symbol type="array" name="config_dozeTapSensorPostureMapping" />
+   <java-symbol type="bool" name="config_dozePulsePickup" />
+@@ -4999,8 +4999,8 @@
+   <java-symbol type="bool" name="config_resolverActivityFilterLastUsed" />
+ 
+   <java-symbol type="string" name="config_deviceSpecificDisplayAreaPolicyProvider" />
+-  <java-symbol type="string" name="config_deviceSpecificBrightnessPolicy" />
+-  <java-symbol type="string" name="config_deviceSpecificDozeBrightnessController" />
++  <java-symbol type="string" name="zzzz_rothko_deviceSpecificBrightnessPolicy" />
++  <java-symbol type="string" name="zzzz_rothko_deviceSpecificDozeBrightnessController" />
+ 
+   <!-- Whether to expand the lock screen user switcher by default -->
+   <java-symbol type="bool" name="config_expandLockScreenUserSwitcher" />
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeSensors.java b/packages/SystemUI/src/com/android/systemui/doze/DozeSensors.java
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeSensors.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeSensors.java
+@@ -292,8 +292,8 @@ public class DozeSensors {
+         mDevicePostureController.addCallback(mDevicePostureCallback);
+     }
+ 
+     private TriggerSensor createPickupSensor(Resources resources) {
+-        final String type = resources.getString(R.string.config_dozePickupSensorType);
++        final String type = resources.getString(R.string.zzzz_rothko_dozePickupSensorType);
+         final Sensor sensor = TextUtils.isEmpty(type)
+                 ? mSensorManager.getDefaultSensor(Sensor.TYPE_PICK_UP_GESTURE)
+                 : findSensor(type);
+diff --git a/services/core/java/com/android/server/display/DeviceDozeBrightnessController.java b/services/core/java/com/android/server/display/DeviceDozeBrightnessController.java
+--- a/services/core/java/com/android/server/display/DeviceDozeBrightnessController.java
++++ b/services/core/java/com/android/server/display/DeviceDozeBrightnessController.java
+@@ -23,7 +23,7 @@ public abstract class DeviceDozeBrightnessController {
+ 
+     public static DeviceDozeBrightnessController create(Context context, long physicalDisplayId) {
+         String name = context.getResources().getString(
+-                com.android.internal.R.string.config_deviceSpecificDozeBrightnessController);
++                com.android.internal.R.string.zzzz_rothko_deviceSpecificDozeBrightnessController);
+         if (name == null || name.isEmpty()) return null;
+         try {
+             return Class.forName(name, true, DeviceDozeBrightnessController.class.getClassLoader())
+diff --git a/services/core/java/com/android/server/display/DisplayManagerService.java b/services/core/java/com/android/server/display/DisplayManagerService.java
+--- a/services/core/java/com/android/server/display/DisplayManagerService.java
++++ b/services/core/java/com/android/server/display/DisplayManagerService.java
+@@ -4527,9 +4527,9 @@ public final class DisplayManagerService extends SystemService {
+         if (display.getDisplayIdLocked() != Display.DEFAULT_DISPLAY
+                 || display.getDisplayInfoLocked().type != Display.TYPE_INTERNAL) return;
+         float legacyMin = mContext.getResources().getFloat(
+-                R.dimen.config_screenBrightnessLegacyBacklightMinimumFloat);
++                R.dimen.zzzz_rothko_screenBrightnessLegacyBacklightMinimumFloat);
+         float legacyMax = mContext.getResources().getFloat(
+-                R.dimen.config_screenBrightnessLegacyBacklightMaximumFloat);
++                R.dimen.zzzz_rothko_screenBrightnessLegacyBacklightMaximumFloat);
+         if (!BrightnessBacklightRange.isValid(legacyMin, legacyMax)) return;
+         DisplayDevice device = display.getPrimaryDisplayDeviceLocked();
+         if (device == null) return;
+diff --git a/services/core/java/com/android/server/display/brightness/DeviceBrightnessPolicy.java b/services/core/java/com/android/server/display/brightness/DeviceBrightnessPolicy.java
+--- a/services/core/java/com/android/server/display/brightness/DeviceBrightnessPolicy.java
++++ b/services/core/java/com/android/server/display/brightness/DeviceBrightnessPolicy.java
+@@ -70,7 +70,7 @@ public abstract class DeviceBrightnessPolicy {
+     public static DeviceBrightnessPolicy create(Context context, Handler handler,
+             Runnable onChanged) {
+         String name = context.getResources().getString(
+-                com.android.internal.R.string.config_deviceSpecificBrightnessPolicy);
++                com.android.internal.R.string.zzzz_rothko_deviceSpecificBrightnessPolicy);
+         if (name.isEmpty()) return null;
+         try {
+             return Class.forName(name, true, DeviceBrightnessPolicy.class.getClassLoader())
+-- 
+2.53.0
+
+

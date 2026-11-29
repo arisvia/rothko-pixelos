@@ -334,18 +334,11 @@ jobs:
           python3 scripts/stage-rothko-trees.py --source-root "${{ steps.cfg.outputs.source_dir }}"
 
       - name: Apply 14 PixelOS platform patches
-        if: inputs.action == 'sync-and-patch' || inputs.action == 'full-build'
+        if: inputs.action == 'sync-and-patch' || inputs.action == 'build-only' || inputs.action == 'full-build'
         shell: bash
         run: |
           set -euo pipefail
           python3 scripts/apply-pixelos-patches.py --source-root "${{ steps.cfg.outputs.source_dir }}"
-
-      - name: Verify platform patches are applied (build-only)
-        if: inputs.action == 'build-only'
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 scripts/apply-pixelos-patches.py --source-root "${{ steps.cfg.outputs.source_dir }}" --require-applied
 
       - name: Reconstruct local proprietary, kernel & LHDC inputs
         if: inputs.action == 'extract-only' || inputs.action == 'full-build'

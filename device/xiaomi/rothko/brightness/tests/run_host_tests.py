@@ -143,8 +143,8 @@ public class Slog { public static int e(String t,String m,Throwable e) { return 
  public static int w(String t,String m) { return 0; } }
 """,
     "com/android/internal/R.java": """package com.android.internal;
-public class R { public static class string { public static int config_deviceSpecificBrightnessPolicy=1;
- public static int config_deviceSpecificDozeBrightnessController=2; } }
+public class R { public static class string { public static int zzzz_rothko_deviceSpecificBrightnessPolicy=1;
+ public static int zzzz_rothko_deviceSpecificDozeBrightnessController=2; } }
 """,
     "com/android/internal/display/BrightnessSynchronizer.java": """package com.android.internal.display;
 // Android integer/float-domain conversion fixture; production API is checked separately.

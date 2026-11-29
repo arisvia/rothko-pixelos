@@ -69,9 +69,9 @@
     {
       "path": "frameworks/base",
       "file": "frameworks__base.mbox",
-      "bytes": 192657,
-      "sha256": "c872fa2f1481a6ee15574ed36290a87a6b242bbe8f088886a2f2b3d351015812",
-      "local_commits": 6,
+      "bytes": 203352,
+      "sha256": "a633d7ad377e146b63edd56efcd1f5a69143dc4edad7323935681f53587af759",
+      "local_commits": 7,
       "upstream_lineage_base": "22de88b7b8eb979c816669c7963dee66ae4953cd",
       "upstream_lineage_head": "5b6ca2cc5b1e8b5187889a93def3bb9cbb2fa4b4",
       "commit_subjects": [
@@ -80,7 +80,8 @@
         "rothko: keep UDFPS overlay-hidden event outside SDK API",
         "SystemUI: recover AOD drawing on the next scheduled clock",
         "SystemUI: use the upstream AOD clock tick delivery",
-        "SystemUI: allow AOD sensor buckets to confirm dimming"
+        "SystemUI: allow AOD sensor buckets to confirm dimming",
+        "rothko: prefix private core/res symbols with zzzz_rothko_ to preserve framework-res IDs"
       ]
     },
     {
