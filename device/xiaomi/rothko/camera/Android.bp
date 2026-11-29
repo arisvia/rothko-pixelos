@@ -10,6 +10,10 @@ android_app_import {
     name: "MiuiCameraRothko",
     owner: "xiaomi",
     apk: ":MiuiCamera-rothko-stock",
+    overrides: [
+        "Aperture",
+        "Camera2",
+    ],
     presigned: true,
     preprocessed: true,
     system_ext_specific: true,

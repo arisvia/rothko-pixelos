@@ -12,4 +12,8 @@
     <bool name="config_face_enroll_hal_owns_camera">true</bool>
     <integer name="face_preview_width">480</integer>
     <integer name="face_preview_height">640</integer>
+
+    <!-- Rothko's optical UDFPS sensor sits near the bottom edge; place the skip
+         button on the side so the Glif footer never overlaps the enroll ring. -->
+    <bool name="config_useLegacyUdfpsUi">true</bool>
 </resources>

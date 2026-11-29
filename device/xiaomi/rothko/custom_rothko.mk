@@ -50,4 +50,12 @@ PRODUCT_BUILD_PROP_OVERRIDES += \
 
 # The source A16/A17 Bluetooth audio HAL and the stock MTK provider use different
 # session libraries. Keep only the device-specific stock-compatible module.
-PRODUCT_PACKAGES := $(filter-out audio.bluetooth.default,$(PRODUCT_PACKAGES))
+# Also prune legacy AOSP screensaver/bookmark packages and the redundant
+# Aperture lens helper (MiuiCameraRothko overrides Aperture/Camera2 directly).
+PRODUCT_PACKAGES := $(filter-out \
+    audio.bluetooth.default \
+    ApertureLensLauncher \
+    BasicDreams \
+    BookmarkProvider \
+    PhotoTable, \
+    $(PRODUCT_PACKAGES))
