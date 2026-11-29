@@ -7,4 +7,12 @@ android_app {
     certificate: "platform",
     system_ext_specific: true,
     static_libs: ["androidx.preference_preference"],
+    // Suppress legacy AOSP packages inherited from handheld_{system,product}.mk
+    // without introducing an extra dummy APK.
+    overrides: [
+        "BasicDreams",
+        "BookmarkProvider",
+        "PhotoTable",
+        "Stk",
+    ],
 }

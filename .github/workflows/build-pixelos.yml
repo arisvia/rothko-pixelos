@@ -173,7 +173,7 @@ jobs:
             STOCK_STATE="not unpacked"
             [[ -f "${STOCK_ROOT}/unpack-summary.txt" && -d "${STOCK_ROOT}/dump" ]] && STOCK_STATE="unpacked & ready"
             {
-              echo "## Runner Preflight Check (\`$(hostname)\`)"
+              echo "## Runner Preflight Check"
               echo ""
               echo "- **Kernel**: \`$(uname -r)\` | **CPU**: \`$(nproc)\` threads"
               echo "- **Memory / Swap**:"
@@ -185,8 +185,8 @@ jobs:
               df -Th "${HOME}"
               echo '```'
               echo "- **Required tools**: all present (\`${REQ_TOOLS[*]}\`)"
-              echo "- **Source dir** (\`${SOURCE_DIR}\`): ${SOURCE_STATE}"
-              echo "- **Stock root** (\`${STOCK_ROOT}\`): ${STOCK_STATE}"
+              echo "- **Source dir** (\`${SOURCE_DIR/#${HOME}/~}\`): ${SOURCE_STATE}"
+              echo "- **Stock root** (\`${STOCK_ROOT/#${HOME}/~}\`): ${STOCK_STATE}"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -375,6 +375,9 @@ jobs:
             export USE_CCACHE=0
           fi
 
+          export BUILD_USERNAME="android-build"
+          export BUILD_HOSTNAME="rothko-builder"
+
           cd "${SOURCE_DIR}"
           set +u
           source build/envsetup.sh
@@ -408,12 +411,23 @@ jobs:
           {
             echo "## Build Complete (\`${TARGET}\` / \`${VARIANT}\`)"
             echo ""
-            echo "- Output directory: \`${OUT_PRODUCT}\`"
             echo "- Dynamic partitions total: \`${DYN_GIB} GiB\` (budget: \`< 8.99 GiB\`)"
             echo ""
-            echo '```'
-            ls -lh "${OUT_PRODUCT}"/PixelOS_*.zip "${OUT_PRODUCT}"/*.img 2>/dev/null || true
-            echo '```'
+            echo "| Artifact | Size | SHA-256 |"
+            echo "| --- | ---: | --- |"
+            LATEST_ZIP="$(ls -t "${OUT_PRODUCT}"/PixelOS_*.zip 2>/dev/null | head -n 1 || true)"
+            if [[ -n "${LATEST_ZIP}" && -f "${LATEST_ZIP}" ]]; then
+              Z_NAME="$(basename "${LATEST_ZIP}")"
+              Z_SIZE="$(du -h "${LATEST_ZIP}" | awk '{print $1}')"
+              Z_SHA="$(sha256sum "${LATEST_ZIP}" | awk '{print $1}')"
+              echo "| \`${Z_NAME}\` | ${Z_SIZE} | \`${Z_SHA}\` |"
+            fi
+            for img in boot.img init_boot.img vendor_boot.img dtbo.img vbmeta.img vbmeta_system.img vbmeta_vendor.img super_empty.img system.img system_ext.img product.img vendor.img odm.img system_dlkm.img vendor_dlkm.img odm_dlkm.img; do
+              if [[ -f "${OUT_PRODUCT}/${img}" ]]; then
+                I_SIZE="$(du -h "${OUT_PRODUCT}/${img}" | awk '{print $1}')"
+                echo "| \`${img}\` | ${I_SIZE} | — |"
+              fi
+            done
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload build installed-files manifests

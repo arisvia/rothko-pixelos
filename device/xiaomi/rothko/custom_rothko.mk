@@ -50,15 +50,11 @@ PRODUCT_BUILD_PROP_OVERRIDES += \
 
 # The source A16/A17 Bluetooth audio HAL and the stock MTK provider use different
 # session libraries. Keep only the device-specific stock-compatible module.
-# Also prune legacy AOSP screensaver/bookmark packages and the redundant
-# Aperture lens helper (MiuiCameraRothko overrides Aperture/Camera2 directly).
+# MiuiCameraRothko overrides Aperture/Camera2 and RothkoDolby overrides legacy
+# AOSP packages (BasicDreams/BookmarkProvider/PhotoTable/Stk) at Soong level.
 PRODUCT_PACKAGES := $(filter-out \
     audio.bluetooth.default \
-    ApertureLensLauncher \
-    BasicDreams \
-    BookmarkProvider \
-    PhotoTable \
-    Stk, \
+    ApertureLensLauncher, \
     $(PRODUCT_PACKAGES))
 
 # Enable PixelOS Updater (net.pixelos.ota) backed by arisvia/rothko-pixelos OTA JSON
