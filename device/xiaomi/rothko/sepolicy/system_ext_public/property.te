@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Runtime toggle written by the platform charging settings app (system_ext)
+# and observed by vendor_init to control MTK hardware bypass charging.
+system_restricted_prop(rothko_bypass_charge_prop)

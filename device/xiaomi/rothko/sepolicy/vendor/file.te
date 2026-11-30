@@ -33,3 +33,6 @@ type vendor_dolby_data_file, file_type, data_file_type;
 
 # Resonance readback for the stock vibrator firmware selector.
 type sysfs_rothko_vibrator_f0, fs_type, sysfs_type;
+
+# Hardware bypass charging control (MT6375 power-path kept active, battery charging halted).
+type sysfs_rothko_bypass_charge, fs_type, sysfs_type;

@@ -4,4 +4,5 @@
 
 namespace rothko::touch {
 bool setDoubleTapToWake(bool enabled);
+bool setGameMode(bool enabled);
 }

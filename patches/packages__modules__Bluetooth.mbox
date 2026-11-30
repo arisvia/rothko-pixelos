@@ -8686,3 +8686,162 @@ index 2666cf548399fba7a1dde69d8b7ef9c6c88864b0..788418b42b4a357b2bee8567c40d5e90
  TEST_F(StateMachineTest, testCigCreateFailedDueToInvalidMaxTL) {
    const auto context_type = kContextTypeMedia;
    const auto leaudio_group_id = 3;
+
+From 7ba22b6f7842b2fdb94f0c7ba90f821c40677acd Mon Sep 17 00:00:00 2001
+From: Rothko PixelOS Builder <builder@rothko-pixelos.local>
+Date: Mon, 30 Nov 2026 22:35:01 +0800
+Subject: [PATCH] LE Audio: mirror unidirectional CIG params and sync SW LC3
+ codec config
+
+Fixes three root causes observed on rothko (MT6989 / MT6639) with LE Audio
+(LC3) unicast headsets (verified on Robin's Earphones-LEA / MD-TWS-040):
+
+1. Unidirectional MEDIA CIG creation (state_machine.cc): MT6639 firmware
+   rejects HCI LE Set CIG Parameters with status 0x11 when the unused
+   direction has SDU_Interval = 0 / Max_Transport_Latency = 5. Mirror the
+   active direction's interval and latency into the unused direction after
+   ApplyDsaParams() while keeping the unused direction's max_sdu_size and
+   rtn at 0, matching stock OS3.0.308.0 Bluetooth behavior.
+2. Host SW LC3 encoder/decoder sample-rate mismatch (client.cc): When
+   StartStream() negotiates a context with a different sample rate than the
+   initial MEDIA setup (e.g. LIVE 16 kHz / 40-byte SDU), StartSendingAudio()
+   previously initialized liblc3 with stale current_encoder_config_ (48 kHz),
+   producing silent/corrupted frames. Sync current_encoder_config_ and
+   current_decoder_config_ from stream_conf before InitEncoder/InitDecoder.
+3. Prematurely latched VBC empty-metadata check (client.cc): Do not latch
+   audio_hal_check_completed_ = true before the 2s VBC timeout expires, and
+   re-arm the check if a non-CONVERSATIONAL bidirectional stream starts with
+   no active local receiver, preventing playback started within 2s of
+   connection from staying stuck in 16 kHz LIVE.
+
+Change-Id: I453aa398851f058351494a23c060a8183c5eab66
+---
+ system/bta/le_audio/client.cc        | 44 +++++++++++++++++++++++++---
+ system/bta/le_audio/state_machine.cc | 13 ++++++++
+ 2 files changed, 53 insertions(+), 4 deletions(-)
+
+diff --git a/system/bta/le_audio/client.cc b/system/bta/le_audio/client.cc
+index 6b0c77e..97f1b80 100644
+--- a/system/bta/le_audio/client.cc
++++ b/system/bta/le_audio/client.cc
+@@ -425,6 +425,7 @@ public:
+       /* This is done only once in the very first sink metadata update.
+        * If the timeout fired, it means that Audio HAL did not start the stream and also
+        * did not clear metadata */
++      audio_hal_check_completed_ = true;
+       audio_hal_is_capable_to_send_empty_metadata_ = false;
+     }
+ 
+@@ -4470,6 +4471,21 @@ public:
+ 
+     if (CodecManager::GetInstance()->GetCodecLocation() ==
+         bluetooth::le_audio::types::CodecLocation::HOST) {
++      // Always synchronize the host LC3 encoder configuration with the actual
++      // negotiated sink ASE parameters so switching contexts (e.g. MEDIA 48 kHz
++      // to LIVE 16 kHz) never encodes at a stale sample rate.
++      const auto& sink_cfg = stream_conf->stream_params.sink.stream_config;
++      if (sink_cfg.sampling_frequency_hz != 0 && sink_cfg.frame_duration_us != 0) {
++        current_encoder_config_.sample_rate = sink_cfg.sampling_frequency_hz;
++        current_encoder_config_.data_interval_us = sink_cfg.frame_duration_us;
++        if (sink_cfg.bits_per_sample != 0) {
++          current_encoder_config_.bits_per_sample = sink_cfg.bits_per_sample;
++        }
++        if (stream_conf->stream_params.sink.num_of_channels != 0) {
++          current_encoder_config_.num_channels = stream_conf->stream_params.sink.num_of_channels;
++        }
++      }
++
+       if (sw_enc_left || sw_enc_right) {
+         log::warn("The encoder instance should have been already released.");
+       }
+@@ -4556,6 +4572,20 @@ public:
+ 
+     if (CodecManager::GetInstance()->GetCodecLocation() ==
+         bluetooth::le_audio::types::CodecLocation::HOST) {
++      // Synchronize the host LC3 decoder configuration with the actual
++      // negotiated source ASE parameters.
++      const auto& source_cfg = stream_conf->stream_params.source.stream_config;
++      if (source_cfg.sampling_frequency_hz != 0 && source_cfg.frame_duration_us != 0) {
++        current_decoder_config_.sample_rate = source_cfg.sampling_frequency_hz;
++        current_decoder_config_.data_interval_us = source_cfg.frame_duration_us;
++        if (source_cfg.bits_per_sample != 0) {
++          current_decoder_config_.bits_per_sample = source_cfg.bits_per_sample;
++        }
++        if (stream_conf->stream_params.source.num_of_channels != 0) {
++          current_decoder_config_.num_channels = stream_conf->stream_params.source.num_of_channels;
++        }
++      }
++
+       if (sw_dec_left.get() || sw_dec_right.get()) {
+         log::warn("The decoder instance should have been already released.");
+       }
+@@ -5322,6 +5352,9 @@ public:
+             active_group_id_, bluetooth::le_audio::types::kLeAudioDirectionSink);
+ 
+     /* Stop the VBC close watchdog if needed */
++    if (audio_hal_check_in_progress_) {
++      audio_hal_check_completed_ = true;
++    }
+     StopVbcCloseTimeout();
+ 
+     /* Note: This callback is from audio hal driver.
+@@ -5798,8 +5831,10 @@ public:
+       }
+ 
+       if (!audio_hal_check_completed_) {
++        // Keep audio_hal_check_completed_ false until the timer fires, a real
++        // recording resumes, or empty metadata arrives, so playback starting
++        // within 2s cannot permanently cancel the HAL capability probe.
+         StartVbcCloseTimeout(true);
+-        audio_hal_check_completed_ = true;
+         return;
+       }
+ 
+@@ -6644,8 +6679,9 @@ public:
+                   std::bind(&LeAudioClientImpl::UpdateAudioConfigToHal, weak_factory_.GetWeakPtr(),
+                             std::placeholders::_1, std::placeholders::_2),
+                   bluetooth::le_audio::types::kLeAudioDirectionSource);
+-        } else if (!audio_hal_is_capable_to_send_empty_metadata_) {
+-          log::info("Audio HAL which is not able to set empty metadata");
++        } else if (!audio_hal_is_capable_to_send_empty_metadata_ || !audio_hal_check_completed_) {
++          log::info("Audio HAL empty-metadata fallback/check (completed={})",
++                    audio_hal_check_completed_);
+           if (group->GetConfigurationContextType() != LeAudioContextType::CONVERSATIONAL &&
+               group->cig.GetConnectedCisDirections().source) {
+             /* If in some way, Bluetooth started bidirectional stream without Resume on the DECODING
+@@ -6655,7 +6691,7 @@ public:
+              * session might be not used, which is perfectly fine and fallback to unidirectional
+              * is not expected.
+              */
+-            StartVbcCloseTimeout();
++            StartVbcCloseTimeout(!audio_hal_check_completed_);
+           }
+         }
+ 
+diff --git a/system/bta/le_audio/state_machine.cc b/system/bta/le_audio/state_machine.cc
+index 7af59d1..6beaca7 100644
+--- a/system/bta/le_audio/state_machine.cc
++++ b/system/bta/le_audio/state_machine.cc
+@@ -1956,6 +1956,19 @@ private:
+ 
+     ApplyDsaParams(group, param);
+ 
++    // Some controllers (e.g. MediaTek MT6639) validate both CIG SDU interval
++    // and transport latency fields against Core Spec ranges even for
++    // unidirectional CISes, rejecting 0 with HCI status 0x11. Mirror the active
++    // direction's interval and latency into the unused direction while keeping
++    // the unused direction's max_sdu_size and rtn at 0.
++    if (param.sdu_itv_p_to_c == 0 && param.sdu_itv_c_to_p != 0) {
++      param.sdu_itv_p_to_c = param.sdu_itv_c_to_p;
++      param.max_trans_lat_p_to_c = param.max_trans_lat_c_to_p;
++    } else if (param.sdu_itv_c_to_p == 0 && param.sdu_itv_p_to_c != 0) {
++      param.sdu_itv_c_to_p = param.sdu_itv_p_to_c;
++      param.max_trans_lat_c_to_p = param.max_trans_lat_p_to_c;
++    }
++
+     log_history_->AddLogHistory(kLogStateMachineTag, group->group_id_, RawAddress::kEmpty,
+                                 kLogCigCreateOp + "#CIS: " + std::to_string(param.cis_cfgs.size()));
+ 
+-- 
+2.53.0
+

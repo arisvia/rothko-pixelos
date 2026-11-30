@@ -45,6 +45,7 @@ constexpr char kUsbRealType[] = "/sys/class/power_supply/usb/real_type";
 constexpr char kUsbPowerMax[] = "/sys/class/power_supply/usb/power_max";
 constexpr char kUsbApdoMax[] = "/sys/class/power_supply/usb/apdo_max";
 constexpr char kUsbQuickChargeType[] = "/sys/class/power_supply/usb/quick_charge_type";
+constexpr char kBypassChargingNode[] = "/sys/class/power_supply/battery/night_charging";
 constexpr char kPdSourcePdo[] = "/sys/devices/platform/pd-adapter/Charging_Adapter/pd_adapter/pdo";
 constexpr int kMaxSourcePdos = 7;
 constexpr int kMaxReasonableWatts = 240;
@@ -172,6 +173,13 @@ class RothkoHealth : public Health {
 
   protected:
     void UpdateHealthInfo(HealthInfo* health_info) override {
+        int bypassEnabled = 0;
+        if ((health_info->chargerAcOnline || health_info->chargerUsbOnline) &&
+            health_info->batteryStatus == BatteryStatus::CHARGING &&
+            ReadSysfsInt(kBypassChargingNode, &bypassEnabled) && bypassEnabled != 0) {
+            health_info->batteryStatus = BatteryStatus::NOT_CHARGING;
+        }
+
         UpdateUsbPdChargingCapability(*health_info);
         UpdateXiaomiFastChargingCapability(*health_info);
 

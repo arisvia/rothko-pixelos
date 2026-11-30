@@ -125,9 +125,9 @@
     {
       "path": "packages/modules/Bluetooth",
       "file": "packages__modules__Bluetooth.mbox",
-      "bytes": 352688,
-      "sha256": "55cbe3e5b23441d2cdd3b3f479416aa5def0177676b77c4f3558733081cbe8af",
-      "local_commits": 6,
+      "bytes": 360521,
+      "sha256": "56f04cd841b22cdb4d64332d92da61a190b408beb40b17825e0639b812607066",
+      "local_commits": 7,
       "upstream_lineage_base": "0a8ed94208f86cf0fc036b35841fac43ee84c770",
       "upstream_lineage_head": "b20dda8625e7f3b7c901066d8751a39d54784c29",
       "commit_subjects": [
@@ -136,7 +136,8 @@
         "Bluetooth: handle LHDC V3 source and sink in exhaustive",
         "Bluetooth: complete LHDC V3 native adapter migration to",
         "Bluetooth: isolate OEM V3 quote headers from the upstream",
-        "LE Audio: fall back after controller rejects asymmetric"
+        "LE Audio: fall back after controller rejects asymmetric",
+        "LE Audio: mirror unidirectional CIG params and sync SW LC3 codec config"
       ]
     },
     {

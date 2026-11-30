@@ -375,3 +375,14 @@ on property:vendor.hardware.wlan.runsniffer.cmd=stop
 
 on property:vendor.hardware.wlan.runsniffer.cmd=start
      start vendor_sniffer_init
+
+# Hardware bypass charging (MT6375 power-path kept active, battery charging halted).
+# Always reset to normal charging on boot so a reboot cannot leave charging disabled.
+on boot
+    write /sys/class/power_supply/battery/night_charging 0
+
+on property:sys.rothko.bypass_charge=true
+    write /sys/class/power_supply/battery/night_charging 1
+
+on property:sys.rothko.bypass_charge=false
+    write /sys/class/power_supply/battery/night_charging 0

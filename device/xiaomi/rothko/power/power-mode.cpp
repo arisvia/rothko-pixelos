@@ -38,6 +38,13 @@ bool setDeviceSpecificMode(Mode type, bool enabled) {
             // false would fall through to an unrelated perfmgr hint.
             return true;
         }
+        case Mode::GAME: {
+            if (!::rothko::touch::setGameMode(enabled)) {
+                LOG(ERROR) << "Failed to set stock touch game mode to " << enabled;
+            }
+            // Fall through to libperfmgr so powerhint.json GAME actions also run.
+            return false;
+        }
         default:
             return false;
     }

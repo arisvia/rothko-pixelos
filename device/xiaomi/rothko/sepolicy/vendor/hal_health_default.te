@@ -6,4 +6,5 @@ type sysfs_rothko_pd_source_cap, fs_type, sysfs_type;
 # are readable, while batterysecret keeps its existing read access.
 allow hal_health_default sysfs_usbpd_device:dir search;
 allow hal_health_default sysfs_rothko_pd_source_cap:file r_file_perms;
+allow hal_health_default sysfs_rothko_bypass_charge:file r_file_perms;
 allow batterysecret sysfs_rothko_pd_source_cap:file r_file_perms;

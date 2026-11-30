@@ -14,6 +14,7 @@ constexpr char kDescriptor[] = "vendor.xiaomi.hw.touchfeature.ITouchFeature";
 // Stock V1 BpTouchFeature::setModeValue(int, int, int, int*).
 constexpr transaction_code_t kSetModeValue = 9;
 constexpr int kPrimaryTouch = 0;
+constexpr int kGameMode = 0;
 constexpr int kDoubleTapMode = 14;
 
 void* onCreate(void*) { return nullptr; }
@@ -27,9 +28,8 @@ AIBinder_Class* touchFeatureClass() {
             kDescriptor, onCreate, onDestroy, onTransact);
     return clazz;
 }
-}  // namespace
 
-bool setDoubleTapToWake(bool enabled) {
+bool setModeValue(int32_t mode, int32_t value) {
     // Re-resolve instead of retaining a stale binder across a HAL restart. Do
     // not block the power HAL waiting indefinitely for an unavailable service.
     AIBinder* binder = AServiceManager_checkService(kService);
@@ -48,8 +48,8 @@ bool setDoubleTapToWake(bool enabled) {
     AParcel* output = nullptr;
     binder_status_t status = AIBinder_prepareTransaction(binder, &input);
     if (status == STATUS_OK) status = AParcel_writeInt32(input, kPrimaryTouch);
-    if (status == STATUS_OK) status = AParcel_writeInt32(input, kDoubleTapMode);
-    if (status == STATUS_OK) status = AParcel_writeInt32(input, enabled ? 1 : 0);
+    if (status == STATUS_OK) status = AParcel_writeInt32(input, mode);
+    if (status == STATUS_OK) status = AParcel_writeInt32(input, value);
     if (status != STATUS_OK) {
         if (input) AParcel_delete(input);
         AIBinder_decStrong(binder);
@@ -68,5 +68,14 @@ bool setDoubleTapToWake(bool enabled) {
     if (output) AParcel_delete(output);
     AIBinder_decStrong(binder);
     return ok;
+}
+}  // namespace
+
+bool setDoubleTapToWake(bool enabled) {
+    return setModeValue(kDoubleTapMode, enabled ? 1 : 0);
+}
+
+bool setGameMode(bool enabled) {
+    return setModeValue(kGameMode, enabled ? 1 : 0);
 }
 }  // namespace rothko::touch

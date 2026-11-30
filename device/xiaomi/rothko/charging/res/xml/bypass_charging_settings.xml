@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/bypass_charging_title">
+
+    <com.android.settingslib.widget.MainSwitchPreference
+        android:key="bypass_enabled"
+        android:persistent="false"
+        android:title="@string/bypass_charging_enable" />
+
+    <Preference
+        android:key="bypass_status"
+        android:selectable="false"
+        android:title="@string/bypass_charging_status_title" />
+
+    <com.android.settingslib.widget.FooterPreference
+        android:key="bypass_footer"
+        android:selectable="false"
+        android:title="@string/bypass_charging_footer" />
+</PreferenceScreen>

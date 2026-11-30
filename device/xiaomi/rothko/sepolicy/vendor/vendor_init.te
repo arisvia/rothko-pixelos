@@ -29,3 +29,7 @@ set_prop(vendor_init, vendor_tms_nfc_prop)
 
 # The ODM build properties select the stock vibrator's calibrated RTP bank.
 set_prop(vendor_init, vendor_rothko_vibrator_prop)
+
+# Hardware bypass charging control driven by sys.rothko.bypass_charge.
+get_prop(vendor_init, rothko_bypass_charge_prop)
+allow vendor_init sysfs_rothko_bypass_charge:file w_file_perms;

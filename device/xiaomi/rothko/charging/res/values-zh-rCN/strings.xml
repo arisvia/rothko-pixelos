@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="bypass_charging_title">旁路充电</string>
+    <string name="bypass_charging_enable">开启旁路充电</string>
+    <string name="bypass_charging_entry_summary">插电时直接为主板供电，降低游戏发热并保护电池</string>
+    <string name="bypass_charging_status_title">当前状态</string>
+    <string name="bypass_charging_status_active">生效中 — 充电器直供主板，已暂停向电池充电</string>
+    <string name="bypass_charging_status_waiting">已开启 — 连接充电器后自动生效</string>
+    <string name="bypass_charging_status_off">已关闭 — 正常充电</string>
+    <string name="bypass_charging_tile_active">直供主板中</string>
+    <string name="bypass_charging_tile_waiting">插电生效</string>
+    <string name="bypass_charging_tile_off">已关闭</string>
+    <string name="bypass_charging_footer">开启并连接电源后，充电器将跳过电池直接为系统供电，有效降低边充边玩时的整机发热并减缓电池损耗。为保障安全，重启手机后将自动恢复正常充电。</string>
+</resources>
