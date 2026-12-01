@@ -1,7 +1,7 @@
-From 388492a6a1e0a22bff45a54ef797271a4400036e Mon Sep 17 00:00:00 2001
+From d212e09ff0e9a8503702263fb66b912b19e8a0a9 Mon Sep 17 00:00:00 2001
 From: tunkoal <tunkoal@163.com>
 Date: Sat, 14 Nov 2026 01:32:32 +0800
-Subject: [PATCH] rothko: adapt frameworks/native integration to Android 17
+Subject: [PATCH 1/2] rothko: adapt frameworks/native integration to Android 17
 
 Official 24.0 target: a96adf2c6e62dbb22299cd83bbb9ea4bc569e985
 Recorded 23.2 baseline: b236ef2b472c0c7aec73c36156ae5a189a737171
@@ -35,7 +35,7 @@ full platform tests and flashed 24.0 acceptance remain pending.
  create mode 100644 services/surfaceflinger/CompositionEngine/src/DisplayColorExtension.cpp
 
 diff --git a/libs/gui/BLASTBufferQueue.cpp b/libs/gui/BLASTBufferQueue.cpp
-index 8000691fa3432a582d0467c38820d31ed1696ade..d7a092a713addb599b60a691d8d2a5b929fe7d0e 100644
+index 8000691..d7a092a 100644
 --- a/libs/gui/BLASTBufferQueue.cpp
 +++ b/libs/gui/BLASTBufferQueue.cpp
 @@ -219,9 +219,6 @@ void BLASTBufferQueue::initialize() {
@@ -59,7 +59,7 @@ index 8000691fa3432a582d0467c38820d31ed1696ade..d7a092a713addb599b60a691d8d2a5b9
  
  void BLASTBufferQueue::update(const sp<SurfaceControl>& surface, uint32_t width, uint32_t height,
 diff --git a/services/surfaceflinger/CompositionEngine/Android.bp b/services/surfaceflinger/CompositionEngine/Android.bp
-index 741a03db3e58771f0d5a427b53c0bcb105ab67ad..a77055cb3eef3e0228ea629607665f96f8553a2b 100644
+index 741a03d..a77055c 100644
 --- a/services/surfaceflinger/CompositionEngine/Android.bp
 +++ b/services/surfaceflinger/CompositionEngine/Android.bp
 @@ -72,6 +72,7 @@ filegroup {
@@ -89,7 +89,7 @@ index 741a03db3e58771f0d5a427b53c0bcb105ab67ad..a77055cb3eef3e0228ea629607665f96
          ":libcompositionengine_sources",
 diff --git a/services/surfaceflinger/CompositionEngine/include/compositionengine/DisplayColorExtension.h b/services/surfaceflinger/CompositionEngine/include/compositionengine/DisplayColorExtension.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..5889a81a6477fa93d1aa01a5c0b7fb5d31d4a27f
+index 0000000..5889a81
 --- /dev/null
 +++ b/services/surfaceflinger/CompositionEngine/include/compositionengine/DisplayColorExtension.h
 @@ -0,0 +1,71 @@
@@ -165,7 +165,7 @@ index 0000000000000000000000000000000000000000..5889a81a6477fa93d1aa01a5c0b7fb5d
 +
 +} // namespace android::compositionengine
 diff --git a/services/surfaceflinger/CompositionEngine/include/compositionengine/Output.h b/services/surfaceflinger/CompositionEngine/include/compositionengine/Output.h
-index 29b08875e9381237290884ec6628e0e214b3f2f6..032a50c4a502befb05d099145a1a69be84b8d202 100644
+index 29b0887..032a50c 100644
 --- a/services/surfaceflinger/CompositionEngine/include/compositionengine/Output.h
 +++ b/services/surfaceflinger/CompositionEngine/include/compositionengine/Output.h
 @@ -140,6 +140,7 @@ public:
@@ -177,7 +177,7 @@ index 29b08875e9381237290884ec6628e0e214b3f2f6..032a50c4a502befb05d099145a1a69be
  
      // Use internally to incrementally compute visibility/coverage
 diff --git a/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Display.h b/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Display.h
-index 57bd42876bf3c9ca3ad861bac8cfd50751394172..3ef4f31d2a4a15ae0d3a7ca75f930bd6013a5e0f 100644
+index 57bd428..3ef4f31 100644
 --- a/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Display.h
 +++ b/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Display.h
 @@ -113,6 +113,7 @@ private:
@@ -189,7 +189,7 @@ index 57bd42876bf3c9ca3ad861bac8cfd50751394172..3ef4f31d2a4a15ae0d3a7ca75f930bd6
      int32_t mMaxLayerPictureProfiles = 0;
  };
 diff --git a/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Output.h b/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Output.h
-index 1b7b2e0989ea1591f19a7b5c541af54c962b0313..8718ba7fc724c9bc5635758d878fb19af84b8919 100644
+index 1b7b2e0..8718ba7 100644
 --- a/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Output.h
 +++ b/services/surfaceflinger/CompositionEngine/include/compositionengine/impl/Output.h
 @@ -22,6 +22,7 @@
@@ -211,7 +211,7 @@ index 1b7b2e0989ea1591f19a7b5c541af54c962b0313..8718ba7fc724c9bc5635758d878fb19a
      std::optional<size_t> findCurrentOutputLayerForLayer(
              const sp<compositionengine::LayerFE>&) const;
 diff --git a/services/surfaceflinger/CompositionEngine/src/Display.cpp b/services/surfaceflinger/CompositionEngine/src/Display.cpp
-index 6068e72edb016e917bc17fbe7afa83f8b1626b45..3285f221b0c4eb7d703c5b0f581723d7ed424337 100644
+index 6068e72..3285f22 100644
 --- a/services/surfaceflinger/CompositionEngine/src/Display.cpp
 +++ b/services/surfaceflinger/CompositionEngine/src/Display.cpp
 @@ -19,6 +19,7 @@
@@ -264,7 +264,7 @@ index 6068e72edb016e917bc17fbe7afa83f8b1626b45..3285f221b0c4eb7d703c5b0f581723d7
  void Display::dump(std::string& out) const {
 diff --git a/services/surfaceflinger/CompositionEngine/src/DisplayColorExtension.cpp b/services/surfaceflinger/CompositionEngine/src/DisplayColorExtension.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..d9f191c542dce7243b73611c88aeeda2b652093e
+index 0000000..d9f191c
 --- /dev/null
 +++ b/services/surfaceflinger/CompositionEngine/src/DisplayColorExtension.cpp
 @@ -0,0 +1,17 @@
@@ -286,7 +286,7 @@ index 0000000000000000000000000000000000000000..d9f191c542dce7243b73611c88aeeda2
 +} // namespace android::compositionengine
 +#endif
 diff --git a/services/surfaceflinger/CompositionEngine/src/Output.cpp b/services/surfaceflinger/CompositionEngine/src/Output.cpp
-index 28250e0b07fc0c4c6ac1797420c9a6b4b3174f37..8fea7f1273390fd9fd00e0153bc6c8261b438739 100644
+index 28250e0..8fea7f1 100644
 --- a/services/surfaceflinger/CompositionEngine/src/Output.cpp
 +++ b/services/surfaceflinger/CompositionEngine/src/Output.cpp
 @@ -21,6 +21,7 @@
@@ -398,7 +398,7 @@ index 28250e0b07fc0c4c6ac1797420c9a6b4b3174f37..8fea7f1273390fd9fd00e0153bc6c826
  }
  
 diff --git a/services/surfaceflinger/CompositionEngine/tests/DisplayTest.cpp b/services/surfaceflinger/CompositionEngine/tests/DisplayTest.cpp
-index 2fdd9824f189108a937faa6c7268437ddd5660f2..ae0dc554fc7281f7475d5d52290a3151a1b93e90 100644
+index 2fdd982..ae0dc55 100644
 --- a/services/surfaceflinger/CompositionEngine/tests/DisplayTest.cpp
 +++ b/services/surfaceflinger/CompositionEngine/tests/DisplayTest.cpp
 @@ -447,6 +447,24 @@ TEST_F(DisplaySetColorModeTest, setsModeUnlessNoChange) {
@@ -427,7 +427,7 @@ index 2fdd9824f189108a937faa6c7268437ddd5660f2..ae0dc554fc7281f7475d5d52290a3151
      using ColorProfile = Output::ColorProfile;
  
 diff --git a/services/surfaceflinger/CompositionEngine/tests/OutputTest.cpp b/services/surfaceflinger/CompositionEngine/tests/OutputTest.cpp
-index 3f1d403ca9303c420300e7e1a65c1a45d81d1421..cf8d3dda4ffea16be197e534e00a3ab739754076 100644
+index 3f1d403..cf8d3dd 100644
 --- a/services/surfaceflinger/CompositionEngine/tests/OutputTest.cpp
 +++ b/services/surfaceflinger/CompositionEngine/tests/OutputTest.cpp
 @@ -2144,6 +2144,15 @@ struct OutputUpdateColorProfileTest : public testing::Test {
@@ -591,7 +591,7 @@ index 3f1d403ca9303c420300e7e1a65c1a45d81d1421..cf8d3dda4ffea16be197e534e00a3ab7
        : public OutputUpdateColorProfileTest {
      OutputUpdateColorProfileTest_GetBestColorModeResultBecomesSetProfile() {
 diff --git a/services/surfaceflinger/DisplayHardware/HWComposer.cpp b/services/surfaceflinger/DisplayHardware/HWComposer.cpp
-index ee4a203e5a79f2d10723202d3cfb19b5177c9625..c5ae0809d6c63a1bb23599b70f79766483cbe3c5 100644
+index ee4a203..c5ae080 100644
 --- a/services/surfaceflinger/DisplayHardware/HWComposer.cpp
 +++ b/services/surfaceflinger/DisplayHardware/HWComposer.cpp
 @@ -29,6 +29,7 @@
@@ -671,7 +671,7 @@ index ee4a203e5a79f2d10723202d3cfb19b5177c9625..c5ae0809d6c63a1bb23599b70f797664
                                  });
                      });
 diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
-index 9128394aa18b24846745d673566117732774fb07..06bcd7b8c743f67197caafe4dbb4a1e69476d98d 100644
+index 6b36a85..d67038f 100644
 --- a/services/surfaceflinger/SurfaceFlinger.cpp
 +++ b/services/surfaceflinger/SurfaceFlinger.cpp
 @@ -49,6 +49,7 @@
@@ -714,3 +714,64 @@ index 9128394aa18b24846745d673566117732774fb07..06bcd7b8c743f67197caafe4dbb4a1e6
          creationArgs.isPrimary = physicalId == getPrimaryDisplayIdLocked();
          creationArgs.refreshRateSelector =
                  FTL_FAKE_GUARD(kMainThreadContext,
+-- 
+2.53.0
+
+
+From 9557c7de709de58cba16190bfe8150491ba3e677 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 22:44:28 +0800
+Subject: [PATCH 2/2] libui: cache unsupported SMPTE2094_50 metadata in
+ Gralloc5Mapper
+
+SurfaceFlinger queries SMPTE2094_50 on every visible layer per frame. Older
+vendor AIMapper v5 implementations (such as MT6989 mapper.mediatek.so) do not
+implement SMPTE2094_50 and log an error on every UNSUPPORTED call, flooding
+logcat hundreds of times per second.
+
+Cache AIMAPPER_ERROR_UNSUPPORTED for StandardMetadataType::SMPTE2094_50 so
+subsequent queries short-circuit without spamming the vendor mapper.
+
+Change-Id: I2aeb219112d9fc6a0fda6714521c56ed8b478b2b
+---
+ libs/ui/Gralloc5.cpp | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/libs/ui/Gralloc5.cpp b/libs/ui/Gralloc5.cpp
+index d4ec87d..b527f1a 100644
+--- a/libs/ui/Gralloc5.cpp
++++ b/libs/ui/Gralloc5.cpp
+@@ -32,6 +32,7 @@
+ #include <ui/GraphicTypes.h>
+ #include <vndksupport/linker.h>
+ 
++#include <atomic>
+ #include <cstdint>
+ #include <memory>
+ #include <sstream>
+@@ -141,11 +142,22 @@ template <StandardMetadataType T>
+ static auto getStandardMetadata(AIMapper *mapper, buffer_handle_t bufferHandle)
+         -> decltype(StandardMetadata<T>::value::decode(nullptr, 0)) {
+     using Value = typename StandardMetadata<T>::value;
++    static std::atomic<bool> sUnsupported{false};
++    if constexpr (T == StandardMetadataType::SMPTE2094_50) {
++        if (sUnsupported.load(std::memory_order_relaxed)) {
++            return std::nullopt;
++        }
++    }
+     // TODO: Tune for common-case better
+     FatVector<uint8_t, 128> buffer;
+     int32_t sizeRequired = mapper->v5.getStandardMetadata(bufferHandle, static_cast<int64_t>(T),
+                                                           buffer.data(), buffer.size());
+     if (sizeRequired < 0) {
++        if constexpr (T == StandardMetadataType::SMPTE2094_50) {
++            if (sizeRequired == -AIMAPPER_ERROR_UNSUPPORTED) {
++                sUnsupported.store(true, std::memory_order_relaxed);
++            }
++        }
+         ALOGW_IF(-AIMAPPER_ERROR_UNSUPPORTED != sizeRequired,
+                  "Unexpected error %d from valid getStandardMetadata call", -sizeRequired);
+         return std::nullopt;
+-- 
+2.53.0
+

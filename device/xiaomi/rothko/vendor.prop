@@ -360,3 +360,11 @@ ro.vendor.mtk_aod_support=1
 # Software LHDC priorities. Prefer upstream V5, retain OEM V3/V4 compatibility.
 bluetooth.a2dp.source.lhdcv5_priority.config=8003
 bluetooth.a2dp.source.lhdcv3_priority.config=8002
+
+# Relax LMKD burst-kill thresholds for 12GB+ RAM so transient PSI spikes do not
+# evict dozens of background apps at once.
+ro.lmk.psi_partial_stall_ms=100
+ro.lmk.swap_free_low_percentage=10
+ro.lmk.thrashing_limit_decay=25
+ro.lmk.kill_timeout_ms=200
+ro.lmk.swap_util_max=90

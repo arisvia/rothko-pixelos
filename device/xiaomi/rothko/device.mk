@@ -356,3 +356,7 @@ PRODUCT_PACKAGES += RothkoCharging
 
 # API 34 camera clients retain the retired framework display-event ABI.
 PRODUCT_PACKAGES += android.frameworks.displayservice@1.0-service.rothko
+
+# No-op HWC CWB notifier shim replacing stock odm/lib64/libclient2slpi.notifier.so
+# to avoid 5 Hz ICitSensorService polling inside composer@3.2-service.
+PRODUCT_PACKAGES += libclient2slpi.notifier

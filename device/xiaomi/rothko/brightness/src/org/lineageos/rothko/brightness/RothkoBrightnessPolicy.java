@@ -34,7 +34,7 @@ public final class RothkoBrightnessPolicy extends DeviceBrightnessPolicy {
             "/product/etc/displayconfig/common_multi_factor_thermal_brightness_control.xml";
     private static final String THERMAL = "/sys/class/thermal/thermal_message/";
     private static final long POLL_MILLIS = 1000;
-    private static final long MAX_AGE_MILLIS = 2500;
+    private static final long MAX_AGE_MILLIS = 10000;
     // Minimum positive cap in the pinned factory XML (not an invented temperature threshold).
     private static final float FACTORY_MIN_CAP_NITS = 160f;
 

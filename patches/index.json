@@ -87,13 +87,14 @@
     {
       "path": "frameworks/native",
       "file": "frameworks__native.mbox",
-      "bytes": 37670,
-      "sha256": "2ded26cdfbb7ac121aac5ccc7118fce970e45fa759e0e80ae9af1313b662f820",
-      "local_commits": 1,
+      "bytes": 39141,
+      "sha256": "4f6190d12b36a7443fcb37d8ac6be1bef4ad492ce1c1e9a51a87a5313c42f953",
+      "local_commits": 2,
       "upstream_lineage_base": "a96adf2c6e62dbb22299cd83bbb9ea4bc569e985",
       "upstream_lineage_head": "388492a6a1e0a22bff45a54ef797271a4400036e",
       "commit_subjects": [
-        "rothko: adapt frameworks/native integration to Android 17"
+        "rothko: adapt frameworks/native integration to Android 17",
+        "libui: cache unsupported SMPTE2094_50 metadata in Gralloc5Mapper"
       ]
     },
     {
@@ -125,19 +126,20 @@
     {
       "path": "packages/modules/Bluetooth",
       "file": "packages__modules__Bluetooth.mbox",
-      "bytes": 360521,
-      "sha256": "56f04cd841b22cdb4d64332d92da61a190b408beb40b17825e0639b812607066",
-      "local_commits": 7,
+      "bytes": 362610,
+      "sha256": "378845766e456c3fa06299d937a6dc8c2e260f2bdd51dc5c36eb96570683c003",
+      "local_commits": 8,
       "upstream_lineage_base": "0a8ed94208f86cf0fc036b35841fac43ee84c770",
       "upstream_lineage_head": "b20dda8625e7f3b7c901066d8751a39d54784c29",
       "commit_subjects": [
-        "rothko: adapt packages/modules/Bluetooth integration to",
-        "Bluetooth: align V3 header integration with upstream V5",
-        "Bluetooth: handle LHDC V3 source and sink in exhaustive",
-        "Bluetooth: complete LHDC V3 native adapter migration to",
-        "Bluetooth: isolate OEM V3 quote headers from the upstream",
-        "LE Audio: fall back after controller rejects asymmetric",
-        "LE Audio: mirror unidirectional CIG params and sync SW LC3 codec config"
+        "rothko: adapt packages/modules/Bluetooth integration to Android 17",
+        "Bluetooth: align V3 header integration with upstream V5 and libbase",
+        "Bluetooth: handle LHDC V3 source and sink in exhaustive codec switches",
+        "Bluetooth: complete LHDC V3 native adapter migration to Android 17",
+        "Bluetooth: isolate OEM V3 quote headers from the upstream V5 API",
+        "LE Audio: fall back after controller rejects asymmetric CIG parameters",
+        "LE Audio: mirror unidirectional CIG params and sync SW LC3 codec config",
+        "LE Audio: guard CisCreate and establish_cis against already-active CIS handles"
       ]
     },
     {

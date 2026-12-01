@@ -102,7 +102,7 @@ public final class PolicyLifecycleTest {
         io.observers.get(2).onEvent(FileObserver.MODIFY, null);
         worker.runDue(); display.runDue();
         equal(1600, policy.getMaxBrightnessNits(), "event recovery");
-        SystemClock.now = 2600;
+        SystemClock.now = 10100;
         equal(160, policy.getMaxBrightnessNits(), "elapsed-realtime expiry before queue resumes");
         equal(BrightnessInfo.BRIGHTNESS_MAX_REASON_DEVICE_POLICY, policy.getBrightnessCap().reason,
                 "stale data cannot be labeled a measured thermal event");

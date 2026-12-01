@@ -16,6 +16,7 @@ allow hal_batteryantiaging_default batteryantiaging_cache_file:file create_file_
 # Read state via the stock power-supply paths; only the two strategy FV nodes
 # receive write permission. No generic sysfs, input_suspend or thermal writes.
 allow hal_batteryantiaging_default sysfs:dir r_dir_perms;
+allow hal_batteryantiaging_default sysfs_power_supply:dir search;
 r_dir_file(hal_batteryantiaging_default, sysfs_batteryinfo)
 allow hal_batteryantiaging_default sysfs_rothko_antiaging_control:file rw_file_perms;
 allow hal_batteryantiaging_default self:netlink_kobject_uevent_socket {

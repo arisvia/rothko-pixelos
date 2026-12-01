@@ -28,6 +28,9 @@
     <bool name="config_persistBrightnessNitsForDefaultDisplay">false</bool>
     <integer name="config_autoBrightnessBrighteningLightDebounce">1000</integer>
     <integer name="config_autoBrightnessDarkeningLightDebounce">1000</integer>
+    <!-- Bound auto-brightness gamma on the wide 2..4500 nit range so an HBM slider touch
+         cannot crush indoor brightness down to ~2 nits via AOSP's default 300% gamma. -->
+    <fraction name="config_autoBrightnessAdjustmentMaxGamma">180%</fraction>
     <!-- Use the stock lux/nits curve; HyperOS raw 14-bit LCD integers are not AOSP 8-bit values. -->
     <integer-array name="config_autoBrightnessLevels">
         <item>1</item>

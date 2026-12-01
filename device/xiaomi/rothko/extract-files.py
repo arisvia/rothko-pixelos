@@ -30,6 +30,10 @@ def lib_fixup_odm_suffix(lib, partition, *args, **kwargs):
     return f'{lib}_odm' if partition == 'odm' else None
 
 
+def lib_fixup_vendor_suffix(lib, partition, *args, **kwargs):
+    return f'{lib}_vendor' if partition == 'vendor' else None
+
+
 def lib_fixup_stock_compat(lib, partition, *args, **kwargs):
     return f'{lib}_vendorcompat' if partition in ['vendor', 'odm'] else None
 
@@ -37,6 +41,7 @@ def lib_fixup_stock_compat(lib, partition, *args, **kwargs):
 # Preserve the reviewed build module IDs; runtime aliases are applied below.
 lib_fixups = {
     **default_lib_fixups,
+    ('vendor.mediatek.hardware.videotelephony-V1-ndk',): lib_fixup_vendor_suffix,
     ('libmnl', 'libformatter', 'vendor.mediatek.hardware.bluetooth.audio-V1-ndk',
      'vendor.mediatek.hardware.bluetooth.audio@2.1',
      'vendor.mediatek.hardware.bluetooth.audio@2.2',
