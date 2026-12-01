@@ -29,12 +29,21 @@
 
 ---
 
-## 后续规划（Milestone 3）
+### Milestone 3 — 音频、游戏、旁路充电与主力日用稳定性收口 ✅
+- **蓝牙 LE Audio / LC3 端到端修复**：修复 MT6639 单向 MEDIA 流 HCI `0x11`、主机 SW LC3 采样率同步、VBC 空元数据锁死，以及 `establish_cis` 竞态闪退（`CisCreate()` 状态守卫与 `btm_iso_impl.h` 防重入）。
+- **游戏底层与触控联动**：`powerhint.json` 新增 `GAME` / `GAME_LOADING`，`Mode::GAME` 联动小米 `ITouchFeature mode=0` 触控游戏模式，原生融入系统游戏信息中心。
+- **硬件旁路充电（`RothkoCharging`）**：基于硬件节点 `battery/night_charging`（实测 0 mA），开机自动复位，提供快捷设置瓷贴与「设置 → 电池」入口，`Health.cpp` 旁路时上报 `NOT_CHARGING`。
+- **自动亮度与日用日志清零**：优化 `RothkoBrightnessPolicy` 看门狗阈值与 `config_autoBrightnessAdjustmentMaxGamma`（180%）；清零 `Gralloc5Mapper`（`SMPTE2094_50`）、`clientRGBNotifier` 轮询与 `vtservice_aidl` 三大刷屏风暴；补齐 12GB LMKD 参数与 `mi_thermald` SELinux 权限。
 
-1. **高级触控与旁路供电（按需）**
-   - 基于 `device/xiaomi/rothko/power/power-mode.cpp` 扩展 Xiaomi `TouchFeature`（高触控采样率 / 湿手模式 / 边缘防误触），以及基于 `/sys/class/power_supply/battery/input_suspend` 的旁路供电开关（沿用 `device/xiaomi/rothko/dolby` 极简无桌面图标 Settings 注入风格）。
-2. **LE Audio / LC3 多设备流切换**
-   - 结合支持 LC3 的蓝牙耳机（如水月雨 `MD-TWS-040`）实测并跟进上游 `packages/modules/Bluetooth` 修复。
+---
+
+## 后续规划（Milestone 4）
+
+1. **灵动岛（Dynamic Island）与液态玻璃（Liquid Glass）交互升级**
+   - 参考 AxionOS 的 `axdynamicbar` 分层思路、AGSL 折射着色器与 RenderEngine TBDR 模糊优化，在 PixelOS 17 原生 Compose + SurfaceFlinger 管线上分阶段落地；详细技术选型与迭代计划见 [docs/DYNAMIC_ISLAND_LIQUID_GLASS_PLAN.md](docs/DYNAMIC_ISLAND_LIQUID_GLASS_PLAN.md)。
+2. **常规收口与在线 OTA 闭环**
+   - 顺手清理 `hal_batteryantiaging_default.te` 权限（`sysfs_power_supply` 扩为 `r_dir_file`）。
+   - 完成稳定版构建上传至 Cloudflare R2，运行 `scripts/generate-ota-json.py` 发布 `ota/rothko.json` 与 `ota/changelogs/rothko.md`。
 3. **月度基线维护**
    - 按月同步 `PixelOS-AOSP/seventeen` 安全补丁并评估未来 HyperOS 底层更新。
 4. **远期实验项（暂不排期）**
