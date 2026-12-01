@@ -26,3 +26,4 @@ kernel-extraction/vendor_ramdisk/
 kernel-extraction/vendor_dlkm/
 kernel-extraction/system_dlkm/
 kernel-extraction/extraction-report.json
+.cache/
