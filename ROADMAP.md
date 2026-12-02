@@ -37,13 +37,14 @@
 
 ---
 
-## 后续规划（Milestone 4）
+## 后续规划（Milestone 4 — 代码已落地，待全量编验与真机验收）
 
-1. **灵动岛（Dynamic Island）与液态玻璃（Liquid Glass）交互升级**
-   - 参考 AxionOS 的 `axdynamicbar` 分层思路、AGSL 折射着色器与 RenderEngine TBDR 模糊优化，在 PixelOS 17 原生 Compose + SurfaceFlinger 管线上分阶段落地；详细技术选型与迭代计划见 [docs/DYNAMIC_ISLAND_LIQUID_GLASS_PLAN.md](docs/DYNAMIC_ISLAND_LIQUID_GLASS_PLAN.md)。
+1. **灵动岛（Dynamic Island）与液态玻璃（Liquid Glass）交互升级（Phase 1 + Phase 2 代码已合入补丁栈）**
+   - 已落地 `rothkoglass` AGSL 液态玻璃引擎、`rothkoisland` 灵动岛（媒体 / 120W 与旁路充电 / 蓝牙 LE Audio / 原生持续活动芯片收编 / 通知预览）、系统级音量/QS/亮度条/媒体/通知卡片液态玻璃扩展、`KawaseBlurDualFilterV2` TBDR 模糊优化及 `RothkoVisuals` 设置注入模块；详见 [docs/DYNAMIC_ISLAND_LIQUID_GLASS_PLAN.md](docs/DYNAMIC_ISLAND_LIQUID_GLASS_PLAN.md)。
+   - 待源码同步完成后执行 `m pixelos` 编译与真机 120Hz / SELinux 验收。
 2. **常规收口与在线 OTA 闭环**
-   - 顺手清理 `hal_batteryantiaging_default.te` 权限（`sysfs_power_supply` 扩为 `r_dir_file`）。
-   - 完成稳定版构建上传至 Cloudflare R2，运行 `scripts/generate-ota-json.py` 发布 `ota/rothko.json` 与 `ota/changelogs/rothko.md`。
+   - ✅ 已完成 `hal_batteryantiaging_default.te` 权限清理（`sysfs_power_supply` 扩为 `r_dir_file`）。
+   - 待稳定版构建完成后上传至 Cloudflare R2，运行 `scripts/generate-ota-json.py` 发布 `ota/rothko.json` 与 `ota/changelogs/rothko.md`。
 3. **月度基线维护**
    - 按月同步 `PixelOS-AOSP/seventeen` 安全补丁并评估未来 HyperOS 底层更新。
 4. **远期实验项（暂不排期）**

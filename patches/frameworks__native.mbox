@@ -1,7 +1,7 @@
-From d212e09ff0e9a8503702263fb66b912b19e8a0a9 Mon Sep 17 00:00:00 2001
+From 829c933908dcb8db3e2ae3be9850496529c3671a Mon Sep 17 00:00:00 2001
 From: tunkoal <tunkoal@163.com>
 Date: Sat, 14 Nov 2026 01:32:32 +0800
-Subject: [PATCH 1/2] rothko: adapt frameworks/native integration to Android 17
+Subject: [PATCH 1/3] rothko: adapt frameworks/native integration to Android 17
 
 Official 24.0 target: a96adf2c6e62dbb22299cd83bbb9ea4bc569e985
 Recorded 23.2 baseline: b236ef2b472c0c7aec73c36156ae5a189a737171
@@ -718,10 +718,10 @@ index 6b36a85..d67038f 100644
 2.53.0
 
 
-From 9557c7de709de58cba16190bfe8150491ba3e677 Mon Sep 17 00:00:00 2001
+From 7ad612d9067b307cb18bdb679d99ac63699cf788 Mon Sep 17 00:00:00 2001
 From: arisvia <160387885+arisvia@users.noreply.github.com>
 Date: Tue, 1 Dec 2026 22:44:28 +0800
-Subject: [PATCH 2/2] libui: cache unsupported SMPTE2094_50 metadata in
+Subject: [PATCH 2/3] libui: cache unsupported SMPTE2094_50 metadata in
  Gralloc5Mapper
 
 SurfaceFlinger queries SMPTE2094_50 on every visible layer per frame. Older
@@ -772,6 +772,228 @@ index d4ec87d..b527f1a 100644
          ALOGW_IF(-AIMAPPER_ERROR_UNSUPPORTED != sizeRequired,
                   "Unexpected error %d from valid getStandardMetadata call", -sizeRequired);
          return std::nullopt;
+-- 
+2.53.0
+
+
+From d0670b7d3ae2e18a50e5fac32698c77c580788a8 Mon Sep 17 00:00:00 2001
+From: arisvia <160387885+arisvia@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 11:07:57 +0800
+Subject: [PATCH 3/3] renderengine: optimize KawaseBlurDualFilterV2 for TBDR
+ GPUs
+
+- Force Opaque RGBA_8888 intermediate SkImageInfo (preserving input color
+  space) so downsample/upsample pyramid surfaces match the preallocated
+  buffer format and halve tile bandwidth on F16/wide-gamut layers.
+- Call canvas->discard() before full-surface overwrite passes (alpha == 1.0)
+  to emit LOAD_OP_DONT_CARE and eliminate TBDR GMEM unresolve reads on
+  Immortalis-G720 / Mali GPUs.
+- Add a 3-slot VSync-paced surface pool (kPoolCapacity = 3) for unprotected
+  Ganesh contexts, avoiding per-frame unbudgeted SkSurfaces::RenderTarget
+  allocations while supporting concurrent blur regions and clean resize
+  eviction.
+---
+ .../skia/filters/KawaseBlurDualFilterV2.cpp   | 110 +++++++++++++++---
+ .../skia/filters/KawaseBlurDualFilterV2.h     |  18 +++
+ 2 files changed, 113 insertions(+), 15 deletions(-)
+
+diff --git a/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.cpp b/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.cpp
+index 28ae594..5686181 100644
+--- a/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.cpp
++++ b/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.cpp
+@@ -18,6 +18,7 @@
+ 
+ #include "KawaseBlurDualFilterV2.h"
+ 
++#include <limits>
+ #include <SkAlphaType.h>
+ #include <SkBlendMode.h>
+ #include <SkCanvas.h>
+@@ -190,7 +191,14 @@ void KawaseBlurDualFilterV2::blurInto(const sk_sp<SkSurface>& drawSurface, sk_sp
+         blurBuilder.child("child") = std::move(input);
+         paint.setShader(blurBuilder.makeShader(nullptr));
+     }
+-    paint.setBlendMode(alpha == 1.0f ? SkBlendMode::kSrc : SkBlendMode::kSrcOver);
++    if (alpha == 1.0f) {
++        // Full-surface overwrite: hint TBDR GPUs (e.g. Mali/Immortalis) to avoid unresolving
++        // stale tile contents from DRAM before rasterizing the pass (LOAD_OP_DONT_CARE).
++        drawSurface->getCanvas()->discard();
++        paint.setBlendMode(SkBlendMode::kSrc);
++    } else {
++        paint.setBlendMode(SkBlendMode::kSrcOver);
++    }
+     drawSurface->getCanvas()->drawPaint(paint);
+ }
+ 
+@@ -212,26 +220,25 @@ sk_sp<SkImage> KawaseBlurDualFilterV2::generateTemporaryImage(SkiaGpuContext* co
+     SkIRect targetBlurRect;
+     blurRect.roundIn(&targetBlurRect);
+ 
+-    auto makeSurface = [&](float scale) -> sk_sp<SkSurface> {
++    auto makeImageInfo = [&](float scale) -> SkImageInfo {
+         const int newW =
+                 std::max(1, static_cast<int>(static_cast<float>(targetBlurRect.width()) / scale));
+         const int newH =
+                 std::max(1, static_cast<int>(static_cast<float>(targetBlurRect.height()) / scale));
+-        sk_sp<SkSurface> surface =
+-                context->createRenderTarget(input->imageInfo().makeWH(newW, newH));
++        // All downsample passes output opaque RGB (alpha = 1.0) and blur regions are composited
++        // as opaque surfaces. Using Opaque RGBA_8888 matches the preallocated buffer path while
++        // halving TBDR tile memory bandwidth on F16/wide-gamut inputs.
++        return SkImageInfo::Make(newW, newH, kRGBA_8888_SkColorType, kOpaque_SkAlphaType,
++                                 input->imageInfo().refColorSpace());
++    };
++
++    auto makeSurface = [&](const SkImageInfo& info) -> sk_sp<SkSurface> {
++        sk_sp<SkSurface> surface = context->createRenderTarget(info);
+         LOG_THREAD_STATE_AND_CRASH_IF(!surface, "%s: Failed to create surface for blurring!",
+                                       __func__);
+         return surface;
+     };
+ 
+-    auto makeImageInfo = [&](float scale) -> SkImageInfo {
+-        const int newW =
+-                std::max(1, static_cast<int>(static_cast<float>(targetBlurRect.width()) / scale));
+-        const int newH =
+-                std::max(1, static_cast<int>(static_cast<float>(targetBlurRect.height()) / scale));
+-        return input->imageInfo().makeWH(newW, newH);
+-    };
+-
+     const bool isProtected = context->supportsProtectedContent();
+     bool usesPreallocatedTextures =
+             FlagManager::getInstance().window_blur_kawase2_preallocate_buffers() &&
+@@ -244,9 +251,82 @@ sk_sp<SkImage> KawaseBlurDualFilterV2::generateTemporaryImage(SkiaGpuContext* co
+     sk_sp<SkSurface> surfaces[kMaxSurfaces];
+     SkImageInfo imageInfos[kMaxSurfaces];
+     if (!usesPreallocatedTextures) {
+-        for (int i = 0; i < kMaxSurfaces; i++) {
+-            surfaces[i] = filterPasses >= i ? makeSurface(kScales[i]) : nullptr;
+-            imageInfos[i] = surfaces[i] != nullptr ? surfaces[i]->imageInfo() : SkImageInfo();
++        if (!isProtected) {
++            std::lock_guard<std::mutex> lock(mRenderingMutex);
++            if (mPoolContext != context) {
++                for (auto& frameSlot : mSurfacePool) {
++                    for (auto& entry : frameSlot) {
++                        entry = {};
++                    }
++                }
++                mPoolContext = context;
++                mPoolFrameToken = 0;
++            }
++            const uint64_t token = ++mPoolFrameToken;
++            for (int i = 0; i < kMaxSurfaces; i++) {
++                if (filterPasses >= i) {
++                    const SkImageInfo info = makeImageInfo(kScales[i]);
++                    int bestMatchSlot = -1;
++                    uint64_t bestMatchToken = std::numeric_limits<uint64_t>::max();
++                    int emptySlot = -1;
++                    int lruSlot = 0;
++                    uint64_t lruToken = std::numeric_limits<uint64_t>::max();
++
++                    for (int s = 0; s < kPoolCapacity; s++) {
++                        const PooledSurface& candidate = mSurfacePool[s][i];
++                        if (candidate.surface == nullptr) {
++                            if (emptySlot < 0) emptySlot = s;
++                            continue;
++                        }
++                        if (candidate.lastUsedToken < lruToken) {
++                            lruToken = candidate.lastUsedToken;
++                            lruSlot = s;
++                        }
++                        if (candidate.surface->unique() && candidate.width == info.width() &&
++                            candidate.height == info.height() &&
++                            SkColorSpace::Equals(candidate.colorSpace.get(), info.colorSpace()) &&
++                            candidate.lastUsedToken < bestMatchToken) {
++                            bestMatchToken = candidate.lastUsedToken;
++                            bestMatchSlot = s;
++                        }
++                    }
++
++                    // Prefer filling empty triple-buffer slots before reusing a recently submitted
++                    // surface, guaranteeing VSync frame headroom without stalling TBDR pipelines.
++                    const bool reuseMatch =
++                            bestMatchSlot >= 0 &&
++                            (emptySlot < 0 || (token - bestMatchToken) >= kPoolCapacity);
++                    if (reuseMatch) {
++                        PooledSurface& entry = mSurfacePool[bestMatchSlot][i];
++                        entry.lastUsedToken = token;
++                        surfaces[i] = entry.surface;
++                    } else {
++                        const int targetSlot = (emptySlot >= 0) ? emptySlot : lruSlot;
++                        sk_sp<SkSurface> created = makeSurface(info);
++                        PooledSurface& entry = mSurfacePool[targetSlot][i];
++                        entry.surface = created;
++                        entry.width = info.width();
++                        entry.height = info.height();
++                        entry.colorSpace = info.refColorSpace();
++                        entry.lastUsedToken = token;
++                        surfaces[i] = std::move(created);
++                    }
++                    imageInfos[i] = surfaces[i]->imageInfo();
++                } else {
++                    surfaces[i] = nullptr;
++                    imageInfos[i] = SkImageInfo();
++                }
++            }
++        } else {
++            for (int i = 0; i < kMaxSurfaces; i++) {
++                if (filterPasses >= i) {
++                    surfaces[i] = makeSurface(makeImageInfo(kScales[i]));
++                    imageInfos[i] = surfaces[i]->imageInfo();
++                } else {
++                    surfaces[i] = nullptr;
++                    imageInfos[i] = SkImageInfo();
++                }
++            }
+         }
+     } else {
+         for (int i = 0; i < kMaxSurfaces; i++) {
+diff --git a/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.h b/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.h
+index 5984e70..f983da0 100644
+--- a/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.h
++++ b/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.h
+@@ -17,9 +17,12 @@
+ #pragma once
+ 
+ #include <SkCanvas.h>
++#include <SkColorSpace.h>
+ #include <SkImage.h>
+ #include <SkRuntimeEffect.h>
+ #include <SkSurface.h>
++#include <array>
++#include <cstdint>
+ #include "BlurFilter.h"
+ 
+ #include "../AutoBackendTexture.h"
+@@ -66,6 +69,17 @@ private:
+             BufferUsage::GPU_RENDER_TARGET | BufferUsage::GPU_TEXTURE;
+     static constexpr uint64_t kProtectedUsageFlags =
+             kUnprotectedUsageFlags | BufferUsage::PROTECTED;
++    // Triple-buffered surface pool matching VSync cadence for unprotected Ganesh contexts,
++    // avoiding per-frame unbudgeted render target allocations and TBDR GPU pipeline stalls.
++    static constexpr int kPoolCapacity = 3;
++
++    struct PooledSurface {
++        sk_sp<SkSurface> surface;
++        int width = 0;
++        int height = 0;
++        sk_sp<SkColorSpace> colorSpace;
++        uint64_t lastUsedToken = 0;
++    };
+ 
+     sk_sp<SkRuntimeEffect> mQuarterResDownSampleBlurEffect;
+     sk_sp<SkRuntimeEffect> mHalfResDownSampleBlurEffect;
+@@ -75,6 +89,10 @@ private:
+     // Mutex guarding rendering operations, so that internal state related to
+     // rendering that is potentially modified by multiple threads is guaranteed thread-safe.
+     mutable std::mutex mRenderingMutex;
++    mutable const SkiaGpuContext* mPoolContext GUARDED_BY(mRenderingMutex) = nullptr;
++    mutable uint64_t mPoolFrameToken GUARDED_BY(mRenderingMutex) = 0;
++    mutable std::array<std::array<PooledSurface, kMaxSurfaces>, kPoolCapacity> mSurfacePool
++            GUARDED_BY(mRenderingMutex);
+     std::shared_ptr<AutoBackendTexture::LocalRef> mUnprotectedTextures[kMaxSurfaces];
+     std::shared_ptr<AutoBackendTexture::LocalRef> mProtectedTextures[kMaxSurfaces];
+     ui::Size mUnprotectedDisplaySize;
 -- 
 2.53.0
 

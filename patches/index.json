@@ -69,32 +69,35 @@
     {
       "path": "frameworks/base",
       "file": "frameworks__base.mbox",
-      "bytes": 203352,
-      "sha256": "a633d7ad377e146b63edd56efcd1f5a69143dc4edad7323935681f53587af759",
-      "local_commits": 7,
+      "bytes": 441070,
+      "sha256": "8b2f23b421e92bcbc2fe70fe0f7ab91a5d64665133497c08481a40993b8813f3",
+      "local_commits": 9,
       "upstream_lineage_base": "22de88b7b8eb979c816669c7963dee66ae4953cd",
       "upstream_lineage_head": "5b6ca2cc5b1e8b5187889a93def3bb9cbb2fa4b4",
       "commit_subjects": [
         "rothko: adapt frameworks/base integration to Android 17",
-        "display: restore the device brightness reason Javadoc",
+        "display: restore the device brightness reason Javadoc opener",
         "rothko: keep UDFPS overlay-hidden event outside SDK API",
-        "SystemUI: recover AOD drawing on the next scheduled clock",
+        "SystemUI: recover AOD drawing on the next scheduled clock tick",
         "SystemUI: use the upstream AOD clock tick delivery",
         "SystemUI: allow AOD sensor buckets to confirm dimming",
-        "rothko: prefix private core/res symbols with zzzz_rothko_ to preserve framework-res IDs"
+        "rothko: prefix private core/res symbols with zzzz_rothko_ to preserve framework-res IDs",
+        "SystemUI: add Rothko Liquid Glass engine and Dynamic Island MVP",
+        "SystemUI: extend Liquid Glass to Volume Dialog, QS, Media, and Notifications"
       ]
     },
     {
       "path": "frameworks/native",
       "file": "frameworks__native.mbox",
-      "bytes": 39141,
-      "sha256": "4f6190d12b36a7443fcb37d8ac6be1bef4ad492ce1c1e9a51a87a5313c42f953",
-      "local_commits": 2,
+      "bytes": 49833,
+      "sha256": "f6a0670540148fcf5bccc8c24a9dea09b7184387a4a5748273e8c5d4728253d9",
+      "local_commits": 3,
       "upstream_lineage_base": "a96adf2c6e62dbb22299cd83bbb9ea4bc569e985",
       "upstream_lineage_head": "388492a6a1e0a22bff45a54ef797271a4400036e",
       "commit_subjects": [
         "rothko: adapt frameworks/native integration to Android 17",
-        "libui: cache unsupported SMPTE2094_50 metadata in Gralloc5Mapper"
+        "libui: cache unsupported SMPTE2094_50 metadata in Gralloc5Mapper",
+        "renderengine: optimize KawaseBlurDualFilterV2 for TBDR GPUs"
       ]
     },
     {

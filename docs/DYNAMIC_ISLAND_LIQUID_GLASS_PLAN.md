@@ -71,17 +71,17 @@
 ## 4. 分阶段迭代计划
 
 ### Phase 1 — MVP 闭环：灵动岛核心 + 液态玻璃胶囊（首发迭代）
-- [ ] 建立 `SystemUI` 独立模块骨架（`rothkoisland` + `rothkoglass` 公共 AGSL Shader 工具）及最小挂载点。
-- [ ] 完成 `DisplayCutout` 居中挖孔对齐、手势防误触、横屏/全屏自动隐藏。
-- [ ] 接入首批 4 类高价值事件源：**媒体播放**、**120W/旁路充电联动**、**蓝牙连接**、**通话/录屏/计时器原生芯片收编**。
-- [ ] 为灵动岛折叠/展开态套用第一版 **Liquid Glass AGSL 材质**（弹性形变 + 菲涅尔高光边框 + 背景模糊）。
-- [ ] 提供设置页总开关（灵动岛开关 + 液态玻璃风格开关，支持无缝回退原生）。
-- [ ] **验收标准**：`m -j8 pixelos` 编译通过、零 `framework-res` ID 偏移、SELinux `Enforcing` 零新增 denial、120Hz 展开/收起 `gfxinfo` 无明显掉帧、与现有 UDFPS / 状态栏图标 / 通知下拉无遮挡冲突。
+- [x] 建立 `SystemUI` 独立模块骨架（`rothkoisland` + `rothkoglass` 公共 AGSL Shader 工具）及最小挂载点（仅 `ReferenceSystemUIModule.java` 单行模块引入 + `OngoingActivityChipsRefiner` 多重绑定）。
+- [x] 完成 `DisplayCutout` 居中挖孔对齐、手势防误触（`TOUCHABLE_INSETS_REGION` 精确裁剪 + 外部点击自动收起）、横屏/全屏/AOD/下拉遮罩自动隐藏。
+- [x] 接入首批 5 类事件源：**媒体播放**、**120W/旁路充电联动**、**蓝牙/LE Audio 连接**、**通话/录屏/投屏/计时器与 Promoted Live Updates 原生芯片收编**，以及**轻量通知预览**。
+- [x] 为灵动岛折叠/展开态套用第一版 **Liquid Glass AGSL 材质**（`SpringSpec` 弹性形变 + SDF 菲涅尔色散高光边框 + 边缘透镜折射 `RenderEffect` + SurfaceFlinger `BackgroundBlurDrawable` 实时背景模糊）。
+- [x] 提供无桌面图标的设置注入模块 `RothkoVisuals`（「设置 → 显示 → 外观」总开关、分事件源开关与三级液态玻璃风格，支持即时无缝回退原生）。
+- [ ] **编译与真机验收**：待源码同步完成后执行 `m -j8 pixelos` 全量编验、确认 SELinux `Enforcing` 零新增 denial、120Hz 展开/收起 `gfxinfo` 流畅度及 UDFPS / 状态栏 / 通知下拉零冲突（已静态核验零 `framework-res` ID 偏移与 `git am --3way` 零冲突）。
 
 ### Phase 2 — 系统级液态玻璃扩展 + RenderEngine 模糊优化
-- [ ] 将液态玻璃材质扩展至 **音量面板（Volume Dialog）**、**下拉快捷设置（QS 瓷贴 / 亮度条 / 媒体卡片）** 与 **通知卡片**（支持设置页分级调节：关闭 / 轻量磨砂 / 液态玻璃）。
-- [ ] 审计并优化 PixelOS 17 `frameworks/native/libs/renderengine/skia/filters/`（对照 Axion `GlassBlurFilter` 的 3 帧池 + Opaque 32-bit + `discard()` 策略），实测连续下拉通知栏与高半径模糊下的帧时间与功耗。
-- [ ] 顺手带入 `hal_batteryantiaging_default.te` 权限清理（`r_dir_file(hal_batteryantiaging_default, sysfs_power_supply)`）。
+- [x] 将液态玻璃材质扩展至 **音量面板（`VolumeDialogRingerViewBinder` / `VolumeDialogSlidersViewBinder`）**、**下拉快捷设置（`Tile.kt` / `BrightnessSlider.kt` / `MediaViewHolder.kt`）** 与 **通知卡片（`NotificationBackgroundView.java`）**（通过 `RothkoVisuals` 支持关闭 / 轻量磨砂 / 液态玻璃三级实时调节）。
+- [x] 优化 PixelOS 17 `frameworks/native/libs/renderengine/skia/filters/KawaseBlurDualFilterV2`（Opaque RGBA_8888 中间格式 + 全覆写 Pass 前 `canvas->discard()` 消除 TBDR GMEM Unresolve + Ganesh 3 帧 VSync 表面池 `kPoolCapacity = 3`）；待源码同步完成后上机实测帧时间与功耗。
+- [x] 顺手带入 `hal_batteryantiaging_default.te` 权限清理（`r_dir_file(hal_batteryantiaging_default, sysfs_power_supply)`）。
 
 ### Phase 3 — 细节打磨与高阶探索
 - [ ] 锁屏底部 NowBar 与 AOD 协同展示（低频刷新防烧屏）。
