@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Allow SystemUI (platform_app) to read the hardware bypass charging toggle
+# state for Dynamic Island without triggering avc denials.
+get_prop(platform_app, rothko_bypass_charge_prop)

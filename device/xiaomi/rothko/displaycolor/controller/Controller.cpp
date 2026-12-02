@@ -38,6 +38,7 @@ constexpr int kUnavailable = 1, kTimeout = 2, kPersistence = 3;
 constexpr auto kRequestTimeout = 12000ms;
 constexpr auto kApplyTimeout = 9000ms;
 constexpr auto kRepublishTimeout = 1500ms;
+constexpr auto kDozeTimeout = 1500ms;
 constexpr auto kPollInterval = 25ms;
 constexpr auto kLookupInterval = 1000ms;
 
@@ -201,8 +202,19 @@ bool Controller::applyDozeBrightness(int64_t physicalDisplayId, int32_t mode) {
         mDozeRequest = request;
     }
     mChanged.notify_all();
-    // Ordered with actual display power work. No timeout that lets an in-flight
-    // OEM write complete after the caller has advanced to a newer power state.
+    // Bound wait time so a stalled OEM DisplayFeature call cannot wedge
+    // LocalDisplayAdapter's display-power thread and block power-button wakes.
+    // On timeout, mark abandoned so the worker skips late OEM dispatch, while
+    // RothkoDozeBrightnessController retains pending NORMAL cleanup for recovery.
+    if (completion.wait_for(kDozeTimeout) != std::future_status::ready) {
+        request->abandoned.store(true);
+        {
+            std::lock_guard lock(mMutex);
+            if (mDozeRequest == request) mDozeRequest.reset();
+        }
+        LOG(WARNING) << "Doze brightness request timed out, mode=" << mode;
+        return false;
+    }
     return completion.get();
 }
 
@@ -614,9 +626,10 @@ void Controller::run() {
         // cannot be gated on a later SF scene report or an SDR colour policy.
         // This remains the sole OEM command worker, shared with colour/PQ.
         if (doze) {
-            const bool ok = backend && observation && !observation->dead->load()
-                    && backend->setFeature(0, 25, doze->mode, 255).isOk()
-                    && !observation->dead->load();
+            const bool ok = !doze->abandoned.load() && backend && observation &&
+                    !observation->dead->load() &&
+                    backend->setFeature(0, 25, doze->mode, 255).isOk() &&
+                    !observation->dead->load();
             doze->completion.set_value(ok);
         }
 

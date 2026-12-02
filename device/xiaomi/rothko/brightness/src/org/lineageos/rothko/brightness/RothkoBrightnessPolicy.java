@@ -37,6 +37,9 @@ public final class RothkoBrightnessPolicy extends DeviceBrightnessPolicy {
     private static final long MAX_AGE_MILLIS = 10000;
     // Minimum positive cap in the pinned factory XML (not an invented temperature threshold).
     private static final float FACTORY_MIN_CAP_NITS = 160f;
+    // Exit hysteresis below StockOprBrightnessState.AMBIENT_LUX_THRESHOLD (20000) to avoid
+    // rapid DisplayFeature feature-56 toggle churn at the sunlight threshold.
+    private static final float SDR_OPR_EXIT_LUX = 16000f;
 
     private final Handler mDisplayHandler;
     private final Runnable mOnChanged;
@@ -66,6 +69,7 @@ public final class RothkoBrightnessPolicy extends DeviceBrightnessPolicy {
     private boolean mAutomatic;
     private boolean mHdrKnown;
     private boolean mHdrPresent;
+    private boolean mSdrOprRequested;
     private float mLux = Float.NaN;
     private boolean mValid;
     private long mSampleTime;
@@ -183,11 +187,23 @@ public final class RothkoBrightnessPolicy extends DeviceBrightnessPolicy {
     }
 
     private void updateOpr(boolean contentChanged) {
-        float threshold = mHdrKnown && mHdrPresent
-                ? StockOprBrightnessState.PEAK_AMBIENT_LUX_THRESHOLD
-                : StockOprBrightnessState.AMBIENT_LUX_THRESHOLD;
-        mOpr.update(mActive && mAutomatic, mActive && mAutomatic && Float.isFinite(mLux)
-                && mLux > threshold, contentChanged);
+        boolean activeAuto = mActive && mAutomatic;
+        boolean requestHistogram;
+        if (!activeAuto || !Float.isFinite(mLux)) {
+            mSdrOprRequested = false;
+            requestHistogram = false;
+        } else if (mHdrKnown && mHdrPresent) {
+            mSdrOprRequested = false;
+            requestHistogram = mLux > StockOprBrightnessState.PEAK_AMBIENT_LUX_THRESHOLD;
+        } else {
+            if (mLux > StockOprBrightnessState.AMBIENT_LUX_THRESHOLD) {
+                mSdrOprRequested = true;
+            } else if (mLux <= SDR_OPR_EXIT_LUX) {
+                mSdrOprRequested = false;
+            }
+            requestHistogram = mSdrOprRequested;
+        }
+        mOpr.update(activeAuto, requestHistogram, contentChanged);
     }
 
     private void stopObservers() {

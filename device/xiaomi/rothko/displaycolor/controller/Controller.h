@@ -45,6 +45,7 @@ private:
     };
     struct DozeRequest {
         int32_t mode;
+        std::atomic<bool> abandoned{false};
         std::promise<bool> completion;
     };
     void run();
