@@ -124,8 +124,14 @@ public:
             mObservation->intents.fetch_add(1, std::memory_order_release);
         } else if (event == 10000) {
             if (value == 0 || value == 1) {
-                mObservation->wcg.store(value, std::memory_order_relaxed);
-                mObservation->wcgVersion.fetch_add(1, std::memory_order_release);
+                // Stock DisplayFeatureHal broadcasts notifySFWcgState on unrelated
+                // setFeature calls (including HIST_GRAY_STATE feature 56) even when
+                // the WCG state is unchanged. Only bump wcgVersion on real transitions
+                // so a redundant echo cannot trigger SF policy republish / histogram churn.
+                const int32_t prev = mObservation->wcg.exchange(value, std::memory_order_relaxed);
+                if (prev != value) {
+                    mObservation->wcgVersion.fetch_add(1, std::memory_order_release);
+                }
             } else {
                 // Out-of-contract values are dropped, never promoted into policy
                 // and never used to tear down an otherwise healthy generation.
@@ -409,7 +415,10 @@ void Controller::run() {
     int32_t pendingIntent = 0;
     int32_t confirmedMode = -1;
     int32_t confirmedIntent = 0;
+    uint64_t pendingWcgVersion = 0;
+    int32_t pendingWcg = -1;
     uint64_t publishedWcgVersion = 0;
+    int32_t publishedWcg = -1;
     int64_t activeSession = 0, activeConnection = 0;
     uint64_t activeGeneration = 0;
     uint64_t intentBoundary = 0;
@@ -469,7 +478,10 @@ void Controller::run() {
         pendingPolicy = 0;
         confirmedMode = -1;
         confirmedIntent = 0;
+        pendingWcgVersion = 0;
+        pendingWcg = -1;
         publishedWcgVersion = 0;
+        publishedWcg = -1;
         clearPolicyNow();
     };
 
@@ -497,7 +509,9 @@ void Controller::run() {
         // 1. Controlled generation. A restarted SurfaceFlinger can reuse the same
         //    connection ordinal, so the session identity is part of the key.
         if (generation != activeGeneration || !listener) {
-            if (pending || applying) failPending(kUnavailable, applying != nullptr);
+            if (pending || applying) {
+                failPending(kUnavailable, applying != nullptr && pending != nullptr);
+            }
             finish(std::exchange(nextQueued, nullptr), false, kUnavailable);
             activeGeneration = generation;
             activeSession = session;
@@ -508,7 +522,10 @@ void Controller::run() {
             pendingPolicy = 0;
             confirmedMode = -1;
             confirmedIntent = 0;
+            pendingWcgVersion = 0;
+            pendingWcg = -1;
             publishedWcgVersion = 0;
+            publishedWcg = -1;
             policyActive = false;
             hlgScene.reset();
             hlgPolicy = 0;
@@ -558,7 +575,8 @@ void Controller::run() {
         // 3. OEM backend death invalidates the whole generation of correlation.
         if (observation && observation->dead->load()) {
             mHistogram->backend(nullptr);
-            if (applying) failPending(kUnavailable, true);
+            if (applying) failPending(kUnavailable, false);
+            mUnresolvedIntent.store(-1);
             backendDeath.reset();
             callback.reset();
             observation.reset();
@@ -645,7 +663,7 @@ void Controller::run() {
                 pending = nullptr;
             }
             if (applying) {
-                failPending(kUnavailable, true);
+                failPending(kUnavailable, pending != nullptr);
                 continue;
             }
             clearPolicyNow();
@@ -660,19 +678,21 @@ void Controller::run() {
             if (seen >= 0 && seen != mUnresolvedIntent.load()) mUnresolvedIntent.store(-1);
         }
 
-        // 7. A real Off -> On power transition re-initialises the OEM, so an
-        //    unattributed request can no longer be confused with a later one.
-        if (state && state->powerKnown && state->accepted && previousPower == 1 &&
-            state->lastAttempted == 2) {
+        // 7. A real Off/Doze/DozeSuspend -> On power transition re-initialises the
+        //    OEM (DisplayFeatureHal::onResume), so an unattributed request can no
+        //    longer be confused with a later one.
+        if (state && state->powerKnown && state->accepted &&
+            previousPower >= 1 && previousPower != 2 && state->lastAttempted == 2) {
             mUnresolvedIntent.store(-1);
         }
 
         // 8. Push the full composition/power notification batch on any change.
         const bool sceneChanged = state && (!previous || !sameScene(*previous, *state));
         if (applying && sceneChanged) {
-            // The scene moved while a user mode request was outstanding. The
-            // request is no longer meaningful and its callback is unattributable.
-            failPending(kUnavailable, true);
+            // The scene moved while a mode apply was outstanding. Only an in-flight
+            // user request is unattributable; an interrupted automatic restore must
+            // not poison subsequent wake restores (especially with AOD).
+            failPending(kUnavailable, pending != nullptr);
             continue;
         }
         if (sceneChanged) {
@@ -751,13 +771,13 @@ void Controller::run() {
         //    Without an SF observation there is no content signal to gate on.
         if (state && !sdrReady(*state)) {
             setReady(false);
+            if (applying) {
+                failPending(kUnavailable, pending != nullptr);
+                continue;
+            }
             if (pending) {
                 finish(pending, false, kUnavailable);
                 pending = nullptr;
-            }
-            if (applying) {
-                failPending(kUnavailable, true);
-                continue;
             }
             if (hlgScene && hlgReady(*state) && sameScene(*hlgScene, *state) &&
                     currentGeneration()) {
@@ -851,11 +871,11 @@ void Controller::run() {
                 continue;
             }
             if (!backend->setFeature(0, applying->feature, 2, 255).isOk()) {
-                failPending(kUnavailable, true);
+                failPending(kUnavailable, pending != nullptr);
                 continue;
             }
             if (!currentGeneration() || (pending && pending->abandoned.load())) {
-                failPending(kUnavailable, true);
+                failPending(kUnavailable, pending != nullptr);
                 continue;
             }
             restore = false;
@@ -893,14 +913,16 @@ void Controller::run() {
                     observation->lastIntent.load() == pendingIntent &&
                     mUnresolvedIntent.load() != pendingIntent;
             if (!pendingPolicy && echoedNow && observation->wcg.load() >= 0) {
+                pendingWcgVersion = observation->wcgVersion.load(std::memory_order_acquire);
+                pendingWcg = observation->wcg.load(std::memory_order_relaxed);
                 pendingPolicy = mPolicySequence.fetch_add(1);
                 // A failed Binder transaction does not prove the peer observed
                 // nothing. Clear the attempted policy through normal failure
                 // cleanup, without waiting for an acknowledgement it cannot give.
                 policyActive = true;
                 if (!publishPolicy(activeGeneration, activeConnection, pendingPolicy,
-                                   pendingIntent, observation->wcg.load() == 1)) {
-                    failPending(kUnavailable, true);
+                                   pendingIntent, pendingWcg == 1)) {
+                    failPending(kUnavailable, pending != nullptr);
                     continue;
                 }
             }
@@ -908,13 +930,13 @@ void Controller::run() {
                 sameGeneration(*state, activeSession, activeConnection) &&
                 sameScene(*applyScene, *state)) {
                 if (state->profileRejected && state->policyRequestId == pendingPolicy) {
-                    failPending(kUnavailable, true);
+                    failPending(kUnavailable, pending != nullptr);
                     continue;
                 }
                 if (state->profileKnown && state->policyRequestId == pendingPolicy) {
                     if (state->hwcResult != 0 || state->renderIntent != pendingIntent ||
                         state->dataspace == ds(Dataspace::UNKNOWN)) {
-                        failPending(kUnavailable, true);
+                        failPending(kUnavailable, pending != nullptr);
                         continue;
                     }
                     if (!state->synchronizedState) continue;
@@ -927,7 +949,8 @@ void Controller::run() {
                     }
                     confirmedMode = applying->id;
                     confirmedIntent = pendingIntent;
-                    publishedWcgVersion = observation->wcgVersion.load();
+                    publishedWcgVersion = pendingWcgVersion;
+                    publishedWcg = pendingWcg;
                     finish(pending, ok, kPersistence);
                     pending = nullptr;
                     applying = nullptr;
@@ -945,19 +968,22 @@ void Controller::run() {
         //     the same confirmed intent without reopening the completed request.
         if (!pending && confirmedMode >= 0 && previous && sameScene(*previous, *state) &&
             sameGeneration(*state, activeSession, activeConnection)) {
-            const uint64_t version = observation->wcgVersion.load();
-            const int32_t wcg = observation->wcg.load();
+            const uint64_t version = observation->wcgVersion.load(std::memory_order_acquire);
+            const int32_t wcg = observation->wcg.load(std::memory_order_relaxed);
             if (!pendingPolicy && version != publishedWcgVersion && (wcg == 0 || wcg == 1)) {
-                pendingPolicy = mPolicySequence.fetch_add(1);
-                pendingIntent = confirmedIntent;
-                applyScene = state;
-                deadline = Clock::now() + kRepublishTimeout;
                 publishedWcgVersion = version;
-                policyActive = true;
-                if (!publishPolicy(activeGeneration, activeConnection, pendingPolicy,
-                                   confirmedIntent, wcg == 1)) {
-                    failPending(kUnavailable, false);
-                    continue;
+                if (wcg != publishedWcg) {
+                    pendingPolicy = mPolicySequence.fetch_add(1);
+                    pendingIntent = confirmedIntent;
+                    applyScene = state;
+                    deadline = Clock::now() + kRepublishTimeout;
+                    publishedWcg = wcg;
+                    policyActive = true;
+                    if (!publishPolicy(activeGeneration, activeConnection, pendingPolicy,
+                                       confirmedIntent, wcg == 1)) {
+                        failPending(kUnavailable, false);
+                        continue;
+                    }
                 }
             }
             if (pendingPolicy && applyScene &&

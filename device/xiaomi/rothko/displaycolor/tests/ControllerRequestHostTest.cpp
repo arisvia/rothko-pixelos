@@ -42,10 +42,11 @@ struct Oem final:df::IDisplayFeature {
     std::atomic<bool> autoEcho{true};
     std::atomic<bool> autoHlgEcho{true};
     std::atomic<int> hlgEnables{0};
+    std::atomic<int> lastPowerMsg{-1};
     ScopedAStatus notifyBrightness(int32_t)override{return ScopedAStatus::ok();}
     ScopedAStatus registerCallback(int32_t,const std::shared_ptr<df::IDisplayFeatureCallback>& c)override{callback=c;return ScopedAStatus::ok();}
     void emit(int32_t event,int32_t value){callback->displayfeatureInfoChanged(event,value,0,0,0);}
-    ScopedAStatus sendMessage(int32_t,int32_t,const std::string&)override{return ScopedAStatus::ok();}
+    ScopedAStatus sendMessage(int32_t id,int32_t value,const std::string&)override{if(id==13)lastPowerMsg.store(value);return ScopedAStatus::ok();}
     ScopedAStatus sendPanelCommand(const std::string&)override{return ScopedAStatus::ok();}
     ScopedAStatus sendPostProcCommand(int32_t,int32_t)override{return ScopedAStatus::ok();}
     ScopedAStatus sendRefreshCommand()override{return ScopedAStatus::ok();}
@@ -445,6 +446,39 @@ void hlgRearmsAfterSurfaceFlingerRestart(){
     until([&]{return replacement->policy().second==275;},"replacement ignored fresh echo");
     check(replacement->policy().first>oldId,"replacement reused old HLG policy ID");
 }
+void dozeResumeClearsUnresolvedAndRestoreDoesNotPoison(){
+    Fixture f;
+    f.backend->autoEcho.store(false);
+    // Interrupting an automatic restore on scene change must not poison mUnresolvedIntent.
+    f.c->reportState(scene(10,1,2,2));
+    until([&]{return !f.c->mReady.load();},"automatic restore did not start");
+    auto doze=scene(10,1,3,2);doze.lastAttempted=4; // DOZE_SUSPEND
+    f.c->reportState(doze);
+    until([&]{return f.backend->lastPowerMsg.load()==3;},"DOZE_SUSPEND not sent to OEM");
+    // Wait for one full worker pass past previousPower = state->lastAttempted (L747 -> L748).
+    gate.arm();gate.wait();gate.release();
+    check(f.c->mUnresolvedIntent.load()==-1,"interrupted automatic restore poisoned unresolved intent");
+    // Even if a user request previously left an unresolved intent, DozeSuspend -> On clears it.
+    f.c->mUnresolvedIntent.store(257);
+    f.backend->autoEcho.store(true);
+    f.c->reportState(scene(10,1,4,2)); // DOZE_SUSPEND -> ON
+    until([&]{return f.c->mReady.load();},"DozeSuspend -> On did not clear unresolved intent");
+    check(f.c->mUnresolvedIntent.load()==-1,"unresolved intent remained set after DozeSuspend -> On");
+}
+void redundantWcgEchoDoesNotRepublish(){
+    Fixture f;
+    const int before=f.listener->policyCount();
+    // Repeated same-value WCG callbacks (e.g. DisplayFeatureHal echoing wcg=0 on
+    // HIST_GRAY_STATE feature 56) must not republish SF policy or churn histogram state.
+    f.backend->emit(10000,0);
+    f.backend->emit(10000,0);
+    gate.arm();gate.wait();gate.release();
+    gate.arm();gate.wait();gate.release();
+    check(f.listener->policyCount()==before,"redundant WCG echo triggered SF policy republish");
+    // A real WCG transition (0 -> 1) must still republish immediately.
+    f.backend->emit(10000,1);
+    until([&]{return f.listener->policyCount()==before+1;},"real WCG transition was not published");
+}
 int main(int argc,char** argv){
     std::string which=argc>1?argv[1]:"all";
     int failed=0,ran=0;
@@ -465,7 +499,9 @@ int main(int argc,char** argv){
             {"hlg-hwc-rejection",hlgHwcRejectionStopsPolicy},
             {"hlg-client-excluded",clientHlgNeverOffersHardwareIntent},
             {"hlg-client-reentry",activeHlgYieldsToClientThenRearms},
-            {"hlg-sf-restart",hlgRearmsAfterSurfaceFlingerRestart}}){
+            {"hlg-sf-restart",hlgRearmsAfterSurfaceFlingerRestart},
+            {"doze-resume-unresolved",dozeResumeClearsUnresolvedAndRestoreDoesNotPoison},
+            {"redundant-wcg-no-republish",redundantWcgEchoDoesNotRepublish}}){
         if(which!="all"&&which!=name)continue;
         ++ran;
         try{test();std::cout<<"PASS "<<name<<'\n';}
