@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+android_app {
+    name: "RothkoVisuals",
+    defaults: ["SettingsLibDefaults"],
+    srcs: ["src/**/*.kt"],
+    platform_apis: true,
+    certificate: "platform",
+    privileged: true,
+    system_ext_specific: true,
+    static_libs: ["androidx.preference_preference"],
+    required: ["rothko-visuals-privapp-permissions"],
+}
+
+prebuilt_etc {
+    name: "rothko-visuals-privapp-permissions",
+    src: "privapp-permissions-rothko-visuals.xml",
+    filename: "privapp-permissions-rothko-visuals.xml",
+    sub_dir: "permissions",
+    system_ext_specific: true,
+}

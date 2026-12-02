@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/visuals_title">
+
+    <PreferenceCategory
+        android:key="category_dynamic_island"
+        android:title="@string/dynamic_island_category_title">
+
+        <SwitchPreferenceCompat
+            android:key="rothko_dynamic_island_enabled"
+            android:persistent="false"
+            android:title="@string/dynamic_island_enable_title"
+            android:summary="@string/dynamic_island_enable_summary" />
+
+        <SwitchPreferenceCompat
+            android:key="rothko_dynamic_island_media"
+            android:persistent="false"
+            android:title="@string/dynamic_island_media_title"
+            android:summary="@string/dynamic_island_media_summary" />
+
+        <SwitchPreferenceCompat
+            android:key="rothko_dynamic_island_charging"
+            android:persistent="false"
+            android:title="@string/dynamic_island_charging_title"
+            android:summary="@string/dynamic_island_charging_summary" />
+
+        <SwitchPreferenceCompat
+            android:key="rothko_dynamic_island_bluetooth"
+            android:persistent="false"
+            android:title="@string/dynamic_island_bluetooth_title"
+            android:summary="@string/dynamic_island_bluetooth_summary" />
+
+        <SwitchPreferenceCompat
+            android:key="rothko_dynamic_island_ongoing"
+            android:persistent="false"
+            android:title="@string/dynamic_island_ongoing_title"
+            android:summary="@string/dynamic_island_ongoing_summary" />
+
+        <SwitchPreferenceCompat
+            android:key="rothko_dynamic_island_notifications"
+            android:persistent="false"
+            android:title="@string/dynamic_island_notifications_title"
+            android:summary="@string/dynamic_island_notifications_summary" />
+
+        <SwitchPreferenceCompat
+            android:key="rothko_dynamic_island_lockscreen"
+            android:persistent="false"
+            android:title="@string/dynamic_island_lockscreen_title"
+            android:summary="@string/dynamic_island_lockscreen_summary" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="category_liquid_glass"
+        android:title="@string/liquid_glass_category_title">
+
+        <ListPreference
+            android:key="rothko_liquid_glass_style"
+            android:persistent="false"
+            android:title="@string/liquid_glass_style_title"
+            android:entries="@array/liquid_glass_style_entries"
+            android:entryValues="@array/liquid_glass_style_values" />
+
+        <SwitchPreferenceCompat
+            android:key="rothko_liquid_glass_island"
+            android:persistent="false"
+            android:title="@string/liquid_glass_island_title"
+            android:summary="@string/liquid_glass_island_summary" />
+
+        <SwitchPreferenceCompat
+            android:key="rothko_liquid_glass_volume"
+            android:persistent="false"
+            android:title="@string/liquid_glass_volume_title"
+            android:summary="@string/liquid_glass_volume_summary" />
+
+        <SwitchPreferenceCompat
+            android:key="rothko_liquid_glass_qs"
+            android:persistent="false"
+            android:title="@string/liquid_glass_qs_title"
+            android:summary="@string/liquid_glass_qs_summary" />
+
+        <SwitchPreferenceCompat
+            android:key="rothko_liquid_glass_notifications"
+            android:persistent="false"
+            android:title="@string/liquid_glass_notifications_title"
+            android:summary="@string/liquid_glass_notifications_summary" />
+    </PreferenceCategory>
+
+    <com.android.settingslib.widget.FooterPreference
+        android:key="visuals_footer"
+        android:selectable="false"
+        android:title="@string/visuals_footer" />
+</PreferenceScreen>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="visuals_title">Dynamic Island &amp; Liquid Glass</string>
+    <string name="visuals_entry_summary">Cutout live capsule and AGSL optical glass surfaces</string>
+
+    <string name="dynamic_island_category_title">Dynamic Island</string>
+    <string name="dynamic_island_enable_title">Enable Dynamic Island</string>
+    <string name="dynamic_island_enable_summary">Show interactive live activities around the top camera cutout</string>
+    <string name="dynamic_island_media_title">Media playback</string>
+    <string name="dynamic_island_media_summary">Album artwork, animated equalizer, scrubbing, and audio output switcher</string>
+    <string name="dynamic_island_charging_title">Charging &amp; bypass status</string>
+    <string name="dynamic_island_charging_summary">Show 120W fast charging wattage and hardware bypass charging alerts</string>
+    <string name="dynamic_island_bluetooth_title">Bluetooth &amp; LE Audio</string>
+    <string name="dynamic_island_bluetooth_summary">Pop up device battery and LC3 / LE Audio status when headphones connect</string>
+    <string name="dynamic_island_ongoing_title">Absorb ongoing status bar chips</string>
+    <string name="dynamic_island_ongoing_summary">Route active calls, screen recording, casting, timers, and Live Updates into the island</string>
+    <string name="dynamic_island_notifications_title">Brief notification previews</string>
+    <string name="dynamic_island_notifications_summary">Briefly preview incoming alerts in the capsule with tap-to-expand</string>
+    <string name="dynamic_island_lockscreen_title">Show on lock screen</string>
+    <string name="dynamic_island_lockscreen_summary">Automatically hidden during Always-On Display, fullscreen video, and landscape apps</string>
+
+    <string name="liquid_glass_category_title">Liquid Glass</string>
+    <string name="liquid_glass_style_title">Glass surface style</string>
+    <string name="liquid_glass_island_title">Dynamic Island capsule</string>
+    <string name="liquid_glass_island_summary">Apply cross-window blur, Fresnel rim lighting, and subtle edge refraction</string>
+    <string name="liquid_glass_volume_title">Volume dialog</string>
+    <string name="liquid_glass_volume_summary">Enhance volume slider panels with optical specular edges</string>
+    <string name="liquid_glass_qs_title">Quick Settings &amp; media player</string>
+    <string name="liquid_glass_qs_summary">Apply glass surface treatment to Quick Settings tiles, brightness slider, and media card</string>
+    <string name="liquid_glass_notifications_title">Notification cards</string>
+    <string name="liquid_glass_notifications_summary">Apply adaptive translucent glass tint and rim lighting to notifications</string>
+
+    <string-array name="liquid_glass_style_entries">
+        <item>Off (Native PixelOS)</item>
+        <item>Frosted Light</item>
+        <item>Liquid Glass</item>
+    </string-array>
+
+    <string-array name="liquid_glass_style_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string name="visuals_footer">Changes take effect immediately in SystemUI. Disabling Dynamic Island or setting Liquid Glass to Off restores the stock PixelOS appearance and default power path.</string>
+</resources>

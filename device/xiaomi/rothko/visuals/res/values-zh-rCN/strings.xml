@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="visuals_title">灵动岛与液态玻璃</string>
+    <string name="visuals_entry_summary">居中挖孔实时胶囊与 AGSL 光学玻璃材质</string>
+
+    <string name="dynamic_island_category_title">灵动岛</string>
+    <string name="dynamic_island_enable_title">启用灵动岛</string>
+    <string name="dynamic_island_enable_summary">在顶部居中挖孔区域显示可交互实时活动胶囊</string>
+    <string name="dynamic_island_media_title">媒体播放</string>
+    <string name="dynamic_island_media_summary">显示专辑封面、动态频谱波形，展开支持切歌、进度拖拽与输出切换</string>
+    <string name="dynamic_island_charging_title">快充与旁路供电联动</string>
+    <string name="dynamic_island_charging_summary">实时提示 120W 快充功率与硬件旁路充电（0 mA）状态</string>
+    <string name="dynamic_island_bluetooth_title">蓝牙与 LE Audio 设备</string>
+    <string name="dynamic_island_bluetooth_summary">耳机连接时弹出电量提示与 LC3 / LE Audio 标识</string>
+    <string name="dynamic_island_ongoing_title">收编原生持续活动芯片</string>
+    <string name="dynamic_island_ongoing_summary">统一接管通话、录屏、投屏、计时器及 Android 17 实时活动胶囊</string>
+    <string name="dynamic_island_notifications_title">轻量通知预览</string>
+    <string name="dynamic_island_notifications_summary">新消息短时弹出胶囊，支持点击展开查看或跳转</string>
+    <string name="dynamic_island_lockscreen_title">锁屏界面显示</string>
+    <string name="dynamic_island_lockscreen_summary">息屏显示（AOD）、全屏游戏/视频与横屏场景下始终自动隐藏</string>
+
+    <string name="liquid_glass_category_title">液态玻璃</string>
+    <string name="liquid_glass_style_title">玻璃材质风格</string>
+    <string name="liquid_glass_island_title">灵动岛卡片</string>
+    <string name="liquid_glass_island_summary">为胶囊与展开卡片应用跨窗口模糊、菲涅尔边缘高光与透镜折射</string>
+    <string name="liquid_glass_volume_title">音量面板</string>
+    <string name="liquid_glass_volume_summary">为音量滑块弹窗叠加光学玻璃高光与色散描边</string>
+    <string name="liquid_glass_qs_title">快捷设置与媒体卡片</string>
+    <string name="liquid_glass_qs_summary">为下拉快捷瓷贴、亮度条与媒体播放卡片启用液态玻璃质感</string>
+    <string name="liquid_glass_notifications_title">通知卡片</string>
+    <string name="liquid_glass_notifications_summary">为通知卡片叠加自适应明暗通透玻璃与边缘高光</string>
+
+    <string-array name="liquid_glass_style_entries">
+        <item>关闭（原生 PixelOS）</item>
+        <item>轻量磨砂</item>
+        <item>液态玻璃</item>
+    </string-array>
+
+    <string name="visuals_footer">所有调整均在 SystemUI 实时生效。关闭灵动岛或将液态玻璃设为「关闭」可无缝回退至纯净 PixelOS 原生观感与默认功耗路径。</string>
+</resources>

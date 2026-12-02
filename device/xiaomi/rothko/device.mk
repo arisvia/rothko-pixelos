@@ -354,6 +354,11 @@ PRODUCT_PACKAGES += RothkoDolby
 # Device-local hardware bypass charging toggle (Quick Settings tile + Battery settings).
 PRODUCT_PACKAGES += RothkoCharging
 
+# Device-local Dynamic Island & Liquid Glass settings (injected into Settings -> Display).
+PRODUCT_PACKAGES += \
+    RothkoVisuals \
+    rothko-visuals-privapp-permissions
+
 # API 34 camera clients retain the retired framework display-event ABI.
 PRODUCT_PACKAGES += android.frameworks.displayservice@1.0-service.rothko
 
