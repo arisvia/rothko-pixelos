@@ -862,7 +862,7 @@ index 28ae594..5686181 100644
      const bool isProtected = context->supportsProtectedContent();
      bool usesPreallocatedTextures =
              FlagManager::getInstance().window_blur_kawase2_preallocate_buffers() &&
-@@ -244,9 +251,82 @@ sk_sp<SkImage> KawaseBlurDualFilterV2::generateTemporaryImage(SkiaGpuContext* co
+@@ -244,9 +251,86 @@ sk_sp<SkImage> KawaseBlurDualFilterV2::generateTemporaryImage(SkiaGpuContext* co
      sk_sp<SkSurface> surfaces[kMaxSurfaces];
      SkImageInfo imageInfos[kMaxSurfaces];
      if (!usesPreallocatedTextures) {
@@ -870,7 +870,7 @@ index 28ae594..5686181 100644
 -            surfaces[i] = filterPasses >= i ? makeSurface(kScales[i]) : nullptr;
 -            imageInfos[i] = surfaces[i] != nullptr ? surfaces[i]->imageInfo() : SkImageInfo();
 +        if (!isProtected) {
-+            std::lock_guard<std::mutex> lock(mRenderingMutex);
++            std::lock_guard<std::mutex> lock(mPoolMutex);
 +            if (mPoolContext != context) {
 +                for (auto& frameSlot : mSurfacePool) {
 +                    for (auto& entry : frameSlot) {
@@ -909,16 +909,16 @@ index 28ae594..5686181 100644
 +                        }
 +                    }
 +
-+                    // Prefer filling empty triple-buffer slots before reusing a recently submitted
-+                    // surface, guaranteeing VSync frame headroom without stalling TBDR pipelines.
++                    // Only reuse a matching pooled surface once at least kPoolCapacity submissions
++                    // have elapsed, preventing concurrent blur regions in the same frame from
++                    // aliasing an in-flight Ganesh surface snapshot or stalling TBDR pipelines.
 +                    const bool reuseMatch =
-+                            bestMatchSlot >= 0 &&
-+                            (emptySlot < 0 || (token - bestMatchToken) >= kPoolCapacity);
++                            bestMatchSlot >= 0 && (token - bestMatchToken) >= kPoolCapacity;
 +                    if (reuseMatch) {
 +                        PooledSurface& entry = mSurfacePool[bestMatchSlot][i];
 +                        entry.lastUsedToken = token;
 +                        surfaces[i] = entry.surface;
-+                    } else {
++                    } else if (emptySlot >= 0 || (token - lruToken) >= kPoolCapacity) {
 +                        const int targetSlot = (emptySlot >= 0) ? emptySlot : lruSlot;
 +                        sk_sp<SkSurface> created = makeSurface(info);
 +                        PooledSurface& entry = mSurfacePool[targetSlot][i];
@@ -928,6 +928,10 @@ index 28ae594..5686181 100644
 +                        entry.colorSpace = info.refColorSpace();
 +                        entry.lastUsedToken = token;
 +                        surfaces[i] = std::move(created);
++                    } else {
++                        // More than kPoolCapacity concurrent blur passes active; use a transient
++                        // render target instead of evicting an in-flight triple-buffer slot.
++                        surfaces[i] = makeSurface(info);
 +                    }
 +                    imageInfos[i] = surfaces[i]->imageInfo();
 +                } else {
@@ -987,10 +991,10 @@ index 5984e70..f983da0 100644
      // Mutex guarding rendering operations, so that internal state related to
      // rendering that is potentially modified by multiple threads is guaranteed thread-safe.
      mutable std::mutex mRenderingMutex;
-+    mutable const SkiaGpuContext* mPoolContext GUARDED_BY(mRenderingMutex) = nullptr;
-+    mutable uint64_t mPoolFrameToken GUARDED_BY(mRenderingMutex) = 0;
-+    mutable std::array<std::array<PooledSurface, kMaxSurfaces>, kPoolCapacity> mSurfacePool
-+            GUARDED_BY(mRenderingMutex);
++    mutable std::mutex mPoolMutex;
++    mutable const SkiaGpuContext* mPoolContext = nullptr;
++    mutable uint64_t mPoolFrameToken = 0;
++    mutable std::array<std::array<PooledSurface, kMaxSurfaces>, kPoolCapacity> mSurfacePool;
      std::shared_ptr<AutoBackendTexture::LocalRef> mUnprotectedTextures[kMaxSurfaces];
      std::shared_ptr<AutoBackendTexture::LocalRef> mProtectedTextures[kMaxSurfaces];
      ui::Size mUnprotectedDisplaySize;

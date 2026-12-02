@@ -4007,7 +4007,7 @@ new file mode 100644
 index 000000000..9a30392ff
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassDrawable.kt
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,213 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -4061,6 +4061,7 @@ index 000000000..9a30392ff
 +    private val drawRect = RectF()
 +
 +    private var cornerRadiusPx: Float = 24f
++    private var bottomCornerRadiusPx: Float = 24f
 +    private var isDark: Boolean = true
 +    private var intensity: Float = 0.85f
 +    @ColorInt private var tintColor: Int = Color.TRANSPARENT
@@ -4082,8 +4083,15 @@ index 000000000..9a30392ff
 +    }
 +
 +    fun setCornerRadius(radiusPx: Float) {
-+        if (cornerRadiusPx != radiusPx) {
-+            cornerRadiusPx = radiusPx.coerceAtLeast(0f)
++        setCornerRadii(radiusPx, radiusPx)
++    }
++
++    fun setCornerRadii(topRadiusPx: Float, bottomRadiusPx: Float) {
++        val nextTop = topRadiusPx.coerceAtLeast(0f)
++        val nextBottom = bottomRadiusPx.coerceAtLeast(0f)
++        if (cornerRadiusPx != nextTop || bottomCornerRadiusPx != nextBottom) {
++            cornerRadiusPx = nextTop
++            bottomCornerRadiusPx = nextBottom
 +            invalidateSelf()
 +        }
 +    }
@@ -4141,12 +4149,15 @@ index 000000000..9a30392ff
 +        val h = b.height().toFloat()
 +        if (w <= 2f || h <= 2f) return
 +
-+        val clampedRadius = cornerRadiusPx.coerceAtMost(min(w, h) * 0.5f)
++        val maxRadius = min(w, h) * 0.5f
++        val clampedTopRadius = cornerRadiusPx.coerceAtMost(maxRadius)
++        val clampedBottomRadius = bottomCornerRadiusPx.coerceAtMost(maxRadius)
 +        val shader = if (canvas.isHardwareAccelerated) resolveShader() else null
 +
 +        if (shader != null) {
 +            shader.setFloatUniform("uResolution", w, h)
-+            shader.setFloatUniform("uCornerRadius", clampedRadius)
++            shader.setFloatUniform("uCornerRadius", clampedTopRadius)
++            shader.setFloatUniform("uBottomCornerRadius", clampedBottomRadius)
 +            shader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
 +            shader.setFloatUniform("uOverlayOnly", if (overlayOnly) 1f else 0f)
 +            shader.setFloatUniform(
@@ -4180,16 +4191,17 @@ index 000000000..9a30392ff
 +        }
 +
 +        // Software canvas fallback.
++        val fallbackRadius = min(clampedTopRadius, clampedBottomRadius)
 +        drawRect.set(b)
 +        if (!overlayOnly && Color.alpha(tintColor) > 0) {
 +            fallbackFillPaint.color = tintColor
 +            fallbackFillPaint.alpha = (Color.alpha(tintColor) * alphaScale) / 255
-+            canvas.drawRoundRect(drawRect, clampedRadius, clampedRadius, fallbackFillPaint)
++            canvas.drawRoundRect(drawRect, fallbackRadius, fallbackRadius, fallbackFillPaint)
 +        }
 +        val strokeAlpha = ((if (isDark) 68 else 96) * alphaScale) / 255
 +        fallbackStrokePaint.color = Color.argb(strokeAlpha, 255, 255, 255)
 +        drawRect.inset(1f, 1f)
-+        canvas.drawRoundRect(drawRect, clampedRadius, clampedRadius, fallbackStrokePaint)
++        canvas.drawRoundRect(drawRect, fallbackRadius, fallbackRadius, fallbackStrokePaint)
 +    }
 +
 +    override fun setAlpha(alpha: Int) {
@@ -4214,7 +4226,7 @@ new file mode 100644
 index 000000000..519f87132
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassModifiers.kt
-@@ -0,0 +1,205 @@
+@@ -0,0 +1,213 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -4260,6 +4272,9 @@ index 000000000..519f87132
 +    timeSeconds: Float = 0f,
 +    touchPos: Offset = Offset.Zero,
 +    touchStrength: Float = 0f,
++    timeProvider: (() -> Float)? = null,
++    touchPosProvider: (() -> Offset)? = null,
++    touchStrengthProvider: (() -> Float)? = null,
 +    overlayOnly: Boolean = false,
 +    enableEdgeRefraction: Boolean = false,
 +    refractionPx: Float = 4.5f,
@@ -4279,6 +4294,7 @@ index 000000000..519f87132
 +            onDrawWithContent {
 +                shader.setFloatUniform("uResolution", size.width, size.height)
 +                shader.setFloatUniform("uCornerRadius", radiusPx)
++                shader.setFloatUniform("uBottomCornerRadius", radiusPx)
 +                shader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
 +                shader.setFloatUniform("uOverlayOnly", if (overlayOnly) 1f else 0f)
 +                shader.setFloatUniform(
@@ -4289,9 +4305,12 @@ index 000000000..519f87132
 +                    tintColor.alpha,
 +                )
 +                if (style == GlassStyle.LIQUID) {
-+                    shader.setFloatUniform("uTime", timeSeconds)
-+                    shader.setFloatUniform("uTouchPos", touchPos.x, touchPos.y)
-+                    shader.setFloatUniform("uTouchStrength", touchStrength)
++                    val curTime = timeProvider?.invoke() ?: timeSeconds
++                    val curTouchPos = touchPosProvider?.invoke() ?: touchPos
++                    val curTouchStrength = touchStrengthProvider?.invoke() ?: touchStrength
++                    shader.setFloatUniform("uTime", curTime)
++                    shader.setFloatUniform("uTouchPos", curTouchPos.x, curTouchPos.y)
++                    shader.setFloatUniform("uTouchStrength", curTouchStrength)
 +                    shader.setFloatUniform("uIntensity", intensity)
 +                    shader.setFloatUniform(
 +                        "uAccentColor",
@@ -4378,6 +4397,7 @@ index 000000000..519f87132
 +                val rPx = cornerRadius().toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
 +                shader.setFloatUniform("uResolution", size.width, size.height)
 +                shader.setFloatUniform("uCornerRadius", rPx)
++                shader.setFloatUniform("uBottomCornerRadius", rPx)
 +                shader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
 +                shader.setFloatUniform("uOverlayOnly", 1f)
 +                shader.setFloatUniform("uTintColor", 0f, 0f, 0f, 0f)
@@ -4425,7 +4445,7 @@ new file mode 100644
 index 000000000..38c835f9c
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassShaders.kt
-@@ -0,0 +1,285 @@
+@@ -0,0 +1,302 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -4468,6 +4488,7 @@ index 000000000..38c835f9c
 +    const val LIQUID_GLASS_SURFACE_AGSL = """
 +        uniform float2 uResolution;
 +        uniform float uCornerRadius;
++        uniform float uBottomCornerRadius;
 +        uniform float uTime;
 +        uniform float2 uTouchPos;
 +        uniform float uTouchStrength;
@@ -4477,17 +4498,18 @@ index 000000000..38c835f9c
 +        uniform float4 uTintColor;
 +        uniform float4 uAccentColor;
 +
-+        float sdRoundedBox(float2 p, float2 b, float r) {
++        float sdRoundedBoxTB(float2 p, float2 b, float topR, float bottomR) {
++            float r = p.y > 0.0 ? bottomR : topR;
 +            float2 q = abs(p) - b + float2(r);
 +            return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
 +        }
 +
-+        float2 calcNormal(float2 p, float2 b, float r) {
++        float2 calcNormal(float2 p, float2 b, float topR, float bottomR) {
 +            const float eps = 0.75;
-+            float dx = sdRoundedBox(p + float2(eps, 0.0), b, r)
-+                     - sdRoundedBox(p - float2(eps, 0.0), b, r);
-+            float dy = sdRoundedBox(p + float2(0.0, eps), b, r)
-+                     - sdRoundedBox(p - float2(0.0, eps), b, r);
++            float dx = sdRoundedBoxTB(p + float2(eps, 0.0), b, topR, bottomR)
++                     - sdRoundedBoxTB(p - float2(eps, 0.0), b, topR, bottomR);
++            float dy = sdRoundedBoxTB(p + float2(0.0, eps), b, topR, bottomR)
++                     - sdRoundedBoxTB(p - float2(0.0, eps), b, topR, bottomR);
 +            float2 g = float2(dx, dy);
 +            float len = length(g);
 +            return len > 0.0001 ? g / len : float2(0.0, -1.0);
@@ -4497,16 +4519,18 @@ index 000000000..38c835f9c
 +            float2 res = max(uResolution, float2(2.0, 2.0));
 +            float2 halfSize = res * 0.5;
 +            float2 p = fragCoord - halfSize;
-+            float r = clamp(uCornerRadius, 1.0, min(halfSize.x, halfSize.y));
++            float maxR = min(halfSize.x, halfSize.y);
++            float topR = clamp(uCornerRadius, 1.0, maxR);
++            float bottomR = clamp(uBottomCornerRadius, 1.0, maxR);
 +
-+            float d = sdRoundedBox(p, halfSize, r);
++            float d = sdRoundedBoxTB(p, halfSize, topR, bottomR);
 +            float mask = 1.0 - smoothstep(-0.75, 0.75, d);
 +            if (mask <= 0.001) {
 +                return half4(0.0);
 +            }
 +
 +            float2 uv = fragCoord / res;
-+            float2 normal = calcNormal(p, halfSize, r);
++            float2 normal = calcNormal(p, halfSize, topR, bottomR);
 +
 +            // Inner bevel thickness scaled proportionally to component size.
 +            float bevelWidth = clamp(min(res.x, res.y) * 0.14, 4.0, 18.0);
@@ -4577,11 +4601,13 @@ index 000000000..38c835f9c
 +    const val FROSTED_GLASS_AGSL = """
 +        uniform float2 uResolution;
 +        uniform float uCornerRadius;
++        uniform float uBottomCornerRadius;
 +        uniform float uIsDark;
 +        uniform float uOverlayOnly;
 +        uniform float4 uTintColor;
 +
-+        float sdRoundedBox(float2 p, float2 b, float r) {
++        float sdRoundedBoxTB(float2 p, float2 b, float topR, float bottomR) {
++            float r = p.y > 0.0 ? bottomR : topR;
 +            float2 q = abs(p) - b + float2(r);
 +            return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
 +        }
@@ -4590,9 +4616,11 @@ index 000000000..38c835f9c
 +            float2 res = max(uResolution, float2(2.0, 2.0));
 +            float2 halfSize = res * 0.5;
 +            float2 p = fragCoord - halfSize;
-+            float r = clamp(uCornerRadius, 1.0, min(halfSize.x, halfSize.y));
++            float maxR = min(halfSize.x, halfSize.y);
++            float topR = clamp(uCornerRadius, 1.0, maxR);
++            float bottomR = clamp(uBottomCornerRadius, 1.0, maxR);
 +
-+            float d = sdRoundedBox(p, halfSize, r);
++            float d = sdRoundedBoxTB(p, halfSize, topR, bottomR);
 +            float mask = 1.0 - smoothstep(-0.75, 0.75, d);
 +            if (mask <= 0.001) {
 +                return half4(0.0);
@@ -4662,8 +4690,17 @@ index 000000000..38c835f9c
 +            float2 bCoord = clamp(fragCoord - normal * (bend * 0.88), float2(0.5), res - float2(0.5));
 +
 +            half4 centerSample = content.eval(baseCoord);
-+            half rCh = content.eval(rCoord).r;
-+            half bCh = content.eval(bCoord).b;
++            if (centerSample.a <= 0.001) {
++                return half4(0.0);
++            }
++            half4 rSample = content.eval(rCoord);
++            half4 bSample = content.eval(bCoord);
++            half rCh = rSample.a > 0.001
++                    ? clamp(rSample.r * (centerSample.a / rSample.a), half(0.0), centerSample.a)
++                    : centerSample.r;
++            half bCh = bSample.a > 0.001
++                    ? clamp(bSample.b * (centerSample.a / bSample.a), half(0.0), centerSample.a)
++                    : centerSample.b;
 +            return half4(rCh, centerSample.g, bCh, centerSample.a);
 +        }
 +    """
@@ -4716,7 +4753,7 @@ new file mode 100644
 index 000000000..a863e1947
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassConfig.kt
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,113 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -4735,6 +4772,7 @@ index 000000000..a863e1947
 +
 +package com.android.systemui.rothkoglass
 +
++import java.util.concurrent.CopyOnWriteArraySet
 +import kotlinx.coroutines.flow.MutableStateFlow
 +import kotlinx.coroutines.flow.StateFlow
 +import kotlinx.coroutines.flow.asStateFlow
@@ -4794,6 +4832,7 @@ index 000000000..a863e1947
 +object RothkoGlassRuntime {
 +    private val _configFlow = MutableStateFlow(RothkoGlassConfig())
 +    val configFlow: StateFlow<RothkoGlassConfig> = _configFlow.asStateFlow()
++    private val listeners = CopyOnWriteArraySet<Runnable>()
 +
 +    @Volatile
 +    @JvmField
@@ -4802,6 +4841,21 @@ index 000000000..a863e1947
 +    fun update(config: RothkoGlassConfig) {
 +        current = config
 +        _configFlow.value = config
++        listeners.forEach { it.run() }
++    }
++
++    fun notifyThemeChanged() {
++        listeners.forEach { it.run() }
++    }
++
++    @JvmStatic
++    fun addListener(listener: Runnable) {
++        listeners.add(listener)
++    }
++
++    @JvmStatic
++    fun removeListener(listener: Runnable) {
++        listeners.remove(listener)
 +    }
 +
 +    @JvmStatic
@@ -5105,7 +5159,7 @@ new file mode 100644
 index 000000000..726532a75
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoisland/data/ChargingEventSource.kt
-@@ -0,0 +1,221 @@
+@@ -0,0 +1,219 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -5218,9 +5272,7 @@ index 000000000..726532a75
 +            return
 +        }
 +
-+        val bypassProp = SystemProperties.getBoolean(PROP_BYPASS_CHARGE, false)
-+        val isBypassActive =
-+            bypassProp || status == BatteryManager.BATTERY_STATUS_NOT_CHARGING
++        val isBypassActive = SystemProperties.getBoolean(PROP_BYPASS_CHARGE, false)
 +        val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING && !isBypassActive
 +
 +        val maxVoltageUv = intent.getIntExtra(BatteryManager.EXTRA_MAX_CHARGING_VOLTAGE, 0)
@@ -5491,7 +5543,7 @@ new file mode 100644
 index 000000000..667e1262f
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoisland/data/MediaEventSource.kt
-@@ -0,0 +1,387 @@
+@@ -0,0 +1,394 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -5540,6 +5592,7 @@ index 000000000..667e1262f
 +import kotlinx.coroutines.flow.MutableStateFlow
 +import kotlinx.coroutines.flow.StateFlow
 +import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.update
 +import kotlinx.coroutines.launch
 +import kotlinx.coroutines.withContext
 +
@@ -5745,10 +5798,14 @@ index 000000000..667e1262f
 +                        bmp to accent
 +                    }
 +
-+                val current = _mediaEvent.value
-+                if (current != null && current.mediaKey == key && decoded != null) {
-+                    _mediaEvent.value =
-+                        current.copy(artwork = decoded.first, accentColor = decoded.second)
++                if (decoded != null) {
++                    _mediaEvent.update { current ->
++                        if (current != null && current.mediaKey == key) {
++                            current.copy(artwork = decoded.first, accentColor = decoded.second)
++                        } else {
++                            current
++                        }
++                    }
 +                }
 +            }
 +    }
@@ -5777,19 +5834,20 @@ index 000000000..667e1262f
 +    }
 +
 +    private fun refreshTimingFromController() {
-+        val current = _mediaEvent.value ?: return
 +        val controller = activeController ?: return
 +        val state = controller.playbackState
 +        val metadata = controller.metadata
-+        val isPlaying = state?.let { it.state == PlaybackState.STATE_PLAYING } ?: current.isPlaying
-+        val durationMs =
-+            metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L)
-+                ?: current.durationMs
-+        val positionMs = state?.position?.coerceAtLeast(0L) ?: current.positionMs
-+        val updateTime =
-+            state?.lastPositionUpdateTime?.takeIf { it > 0L } ?: systemClock.elapsedRealtime()
-+        val speed = state?.playbackSpeed ?: if (isPlaying) 1f else 0f
-+        _mediaEvent.value =
++        _mediaEvent.update { current ->
++            if (current == null) return@update null
++            val isPlaying =
++                state?.let { it.state == PlaybackState.STATE_PLAYING } ?: current.isPlaying
++            val durationMs =
++                metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L)
++                    ?: current.durationMs
++            val positionMs = state?.position?.coerceAtLeast(0L) ?: current.positionMs
++            val updateTime =
++                state?.lastPositionUpdateTime?.takeIf { it > 0L } ?: systemClock.elapsedRealtime()
++            val speed = state?.playbackSpeed ?: if (isPlaying) 1f else 0f
 +            current.copy(
 +                isPlaying = isPlaying,
 +                positionMs = positionMs,
@@ -5797,6 +5855,7 @@ index 000000000..667e1262f
 +                lastPositionUpdateElapsedMs = updateTime,
 +                playbackSpeed = speed,
 +            )
++        }
 +    }
 +
 +    fun togglePlayPause() {
@@ -5839,12 +5898,12 @@ index 000000000..667e1262f
 +    fun seekTo(positionMs: Long) {
 +        val clamped = positionMs.coerceAtLeast(0L)
 +        activeController?.transportControls?.seekTo(clamped)
-+        _mediaEvent.value?.let { current ->
-+            _mediaEvent.value =
-+                current.copy(
-+                    positionMs = clamped,
-+                    lastPositionUpdateElapsedMs = systemClock.elapsedRealtime(),
-+                )
++        val now = systemClock.elapsedRealtime()
++        _mediaEvent.update { current ->
++            current?.copy(
++                positionMs = clamped,
++                lastPositionUpdateElapsedMs = now,
++            )
 +        }
 +    }
 +
@@ -5884,7 +5943,7 @@ new file mode 100644
 index 000000000..dc9593fec
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoisland/data/NotificationPreviewEventSource.kt
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,200 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -5928,6 +5987,7 @@ index 000000000..dc9593fec
 +import kotlinx.coroutines.flow.MutableStateFlow
 +import kotlinx.coroutines.flow.StateFlow
 +import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.update
 +import kotlinx.coroutines.launch
 +import kotlinx.coroutines.withContext
 +
@@ -6048,9 +6108,14 @@ index 000000000..dc9593fec
 +                            null
 +                        }
 +                    }
-+                val current = _previewEvent.value
-+                if (current != null && current.id == eventId && bmp != null) {
-+                    _previewEvent.value = current.copy(appIcon = bmp)
++                if (bmp != null) {
++                    _previewEvent.update { current ->
++                        if (current != null && current.id == eventId) {
++                            current.copy(appIcon = bmp)
++                        } else {
++                            current
++                        }
++                    }
 +                }
 +            }
 +    }
@@ -6408,7 +6473,7 @@ new file mode 100644
 index 000000000..600b86223
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoisland/domain/RothkoIslandAggregator.kt
-@@ -0,0 +1,517 @@
+@@ -0,0 +1,519 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -6438,6 +6503,7 @@ index 000000000..600b86223
 +import com.android.systemui.dagger.SysUISingleton
 +import com.android.systemui.dagger.qualifiers.Application
 +import com.android.systemui.plugins.statusbar.StatusBarStateController
++import com.android.systemui.rothkoglass.RothkoGlassRuntime
 +import com.android.systemui.rothkoisland.data.BluetoothEventSource
 +import com.android.systemui.rothkoisland.data.ChargingEventSource
 +import com.android.systemui.rothkoisland.data.IslandSettingsRepository
@@ -6654,6 +6720,7 @@ index 000000000..600b86223
 +        _isLandscape.value = landscape
 +        _isDarkTheme.value = dark
 +        if (landscape) collapse()
++        RothkoGlassRuntime.notifyThemeChanged()
 +    }
 +
 +    fun updateCutoutGeometry(geometry: CutoutGeometry) {
@@ -8465,7 +8532,7 @@ new file mode 100644
 index 000000000..5424eb443
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoisland/ui/compose/RothkoIslandOverlay.kt
-@@ -0,0 +1,585 @@
+@@ -0,0 +1,597 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -8648,28 +8715,30 @@ index 000000000..5424eb443
 +    )
 +
 +    // Subtle chromatic shimmer clock runs ONLY while expanded in Liquid Glass mode.
-+    var shaderTime by remember { mutableFloatStateOf(0f) }
++    // Stored as raw State object and read inside draw-phase lambda to avoid 120Hz recomposition.
++    val shaderTimeState = remember { mutableFloatStateOf(0f) }
 +    LaunchedEffect(isExpanded, glassStyle) {
 +        if (isExpanded && glassStyle == GlassStyle.LIQUID) {
 +            var startNs = 0L
 +            while (true) {
 +                withFrameNanos { frameNs ->
 +                    if (startNs == 0L) startNs = frameNs
-+                    shaderTime = ((frameNs - startNs) / 1_000_000_000f) % 62.83f
++                    shaderTimeState.floatValue = ((frameNs - startNs) / 1_000_000_000f) % 62.83f
 +                }
 +            }
 +        } else {
-+            shaderTime = 0f
++            shaderTimeState.floatValue = 0f
 +        }
 +    }
 +
-+    var touchPos by remember { mutableStateOf(Offset.Zero) }
++    val touchPosState = remember { mutableStateOf(Offset.Zero) }
 +    var isTouching by remember { mutableStateOf(false) }
-+    val touchStrength by animateFloatAsState(
-+        targetValue = if (isTouching) 1f else 0f,
-+        animationSpec = spring(stiffness = Spring.StiffnessLow),
-+        label = "island_touch_glow",
-+    )
++    val touchStrengthState =
++        animateFloatAsState(
++            targetValue = if (isTouching) 1f else 0f,
++            animationSpec = spring(stiffness = Spring.StiffnessLow),
++            label = "island_touch_glow",
++        )
 +
 +    val isDarkGlass = uiState.isDarkTheme || !isExpanded
 +    val accentColor = Color(event.accentColor)
@@ -8695,6 +8764,30 @@ index 000000000..5424eb443
 +    var touchBoundsRect by remember { mutableStateOf(Rect()) }
 +    var blurBoundsRect by remember { mutableStateOf(Rect()) }
 +
++    LaunchedEffect(
++        touchBoundsRect,
++        blurBoundsRect,
++        cornerPx,
++        mode,
++        glassStyle,
++        uiState.blurSupported,
++    ) {
++        if (!touchBoundsRect.isEmpty || !blurBoundsRect.isEmpty) {
++            val effectiveTouch =
++                if (touchBoundsRect.isEmpty) blurBoundsRect else touchBoundsRect
++            val effectiveBlur =
++                if (blurBoundsRect.isEmpty) touchBoundsRect else blurBoundsRect
++            onVisualBoundsChanged(
++                effectiveTouch,
++                effectiveBlur,
++                cornerPx,
++                mode,
++                glassStyle,
++                uiState.blurSupported,
++            )
++        }
++    }
++
 +    Box(modifier = Modifier.fillMaxSize()) {
 +        Row(
 +            modifier =
@@ -8709,15 +8802,9 @@ index 000000000..5424eb443
 +                                b.right.roundToInt(),
 +                                b.bottom.roundToInt(),
 +                            )
-+                        touchBoundsRect = nextTouch
-+                        onVisualBoundsChanged(
-+                            nextTouch,
-+                            if (blurBoundsRect.isEmpty) nextTouch else blurBoundsRect,
-+                            cornerPx,
-+                            mode,
-+                            glassStyle,
-+                            uiState.blurSupported,
-+                        )
++                        if (touchBoundsRect != nextTouch) {
++                            touchBoundsRect = nextTouch
++                        }
 +                    },
 +            verticalAlignment = Alignment.CenterVertically,
 +            horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -8733,9 +8820,9 @@ index 000000000..5424eb443
 +                        tintColor = glassTint,
 +                        accentColor = accentColor,
 +                        intensity = if (isExpanded) 1.0f else 0.72f,
-+                        timeSeconds = shaderTime,
-+                        touchPos = touchPos,
-+                        touchStrength = touchStrength,
++                        timeProvider = { shaderTimeState.floatValue },
++                        touchPosProvider = { touchPosState.value },
++                        touchStrengthProvider = { touchStrengthState.value },
 +                        overlayOnly = false,
 +                        enableEdgeRefraction = isExpanded,
 +                        refractionPx = 4.2f,
@@ -8760,22 +8847,14 @@ index 000000000..5424eb443
 +                                    b.right.roundToInt(),
 +                                    b.bottom.roundToInt(),
 +                                )
-+                            blurBoundsRect = nextBlur
-+                            val effectiveTouch =
-+                                if (touchBoundsRect.isEmpty) nextBlur else touchBoundsRect
-+                            onVisualBoundsChanged(
-+                                effectiveTouch,
-+                                nextBlur,
-+                                cornerPx,
-+                                mode,
-+                                glassStyle,
-+                                uiState.blurSupported,
-+                            )
++                            if (blurBoundsRect != nextBlur) {
++                                blurBoundsRect = nextBlur
++                            }
 +                        }
 +                        .pointerInput(isExpanded, uiState.activeEvents.size) {
 +                            detectDragGestures(
 +                                onDragStart = { startOffset ->
-+                                    touchPos = startOffset
++                                    touchPosState.value = startOffset
 +                                    isTouching = true
 +                                    dragAccumX = 0f
 +                                    dragAccumY = 0f
@@ -8793,7 +8872,7 @@ index 000000000..5424eb443
 +                                },
 +                                onDragCancel = { isTouching = false },
 +                                onDrag = { change, dragAmount ->
-+                                    touchPos = change.position
++                                    touchPosState.value = change.position
 +                                    dragAccumX += dragAmount.x
 +                                    dragAccumY += dragAmount.y
 +                                },
@@ -9269,50 +9348,12 @@ index 2a030f074..dea1415bf 100644
          useModifierBasedImplementation = true,
      ) {
          content(hapticsViewModel?.createStateAwareExpandable(it) ?: it)
-diff --git a/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassConfig.kt b/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassConfig.kt
-index a863e1947..86ab8cc47 100644
---- a/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassConfig.kt
-+++ b/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassConfig.kt
-@@ -16,6 +16,7 @@
- 
- package com.android.systemui.rothkoglass
- 
-+import java.util.concurrent.CopyOnWriteArraySet
- import kotlinx.coroutines.flow.MutableStateFlow
- import kotlinx.coroutines.flow.StateFlow
- import kotlinx.coroutines.flow.asStateFlow
-@@ -75,6 +76,7 @@ data class RothkoGlassConfig(
- object RothkoGlassRuntime {
-     private val _configFlow = MutableStateFlow(RothkoGlassConfig())
-     val configFlow: StateFlow<RothkoGlassConfig> = _configFlow.asStateFlow()
-+    private val listeners = CopyOnWriteArraySet<Runnable>()
- 
-     @Volatile
-     @JvmField
-@@ -83,6 +85,17 @@ object RothkoGlassRuntime {
-     fun update(config: RothkoGlassConfig) {
-         current = config
-         _configFlow.value = config
-+        listeners.forEach { it.run() }
-+    }
-+
-+    @JvmStatic
-+    fun addListener(listener: Runnable) {
-+        listeners.add(listener)
-+    }
-+
-+    @JvmStatic
-+    fun removeListener(listener: Runnable) {
-+        listeners.remove(listener)
-     }
- 
-     @JvmStatic
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassViewHelper.kt b/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassViewHelper.kt
 new file mode 100644
 index 000000000..1e83e6348
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassViewHelper.kt
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,157 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -9336,6 +9377,8 @@ index 000000000..1e83e6348
 +import android.view.View
 +import androidx.annotation.ColorInt
 +import com.android.systemui.res.R
++import java.lang.ref.WeakReference
++import java.util.WeakHashMap
 +
 +/**
 + * Reusable foreground attachment helper for View-based SystemUI components (Volume Dialog
@@ -9350,6 +9393,14 @@ index 000000000..1e83e6348
 +        VOLUME,
 +        QS_MEDIA,
 +    }
++
++    private class Binding(
++        val drawable: LiquidGlassDrawable,
++        val runtimeListener: Runnable,
++        val attachListener: View.OnAttachStateChangeListener,
++    )
++
++    private val bindings = WeakHashMap<View, Binding>()
 +
 +    fun isDarkTheme(context: Context): Boolean {
 +        return (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -9376,51 +9427,68 @@ index 000000000..1e83e6348
 +        cornerRadiusPx: Float,
 +        intensity: Float = 0.85f,
 +    ) {
++        synchronized(bindings) {
++            bindings.remove(view)?.let { old ->
++                view.removeOnAttachStateChangeListener(old.attachListener)
++                RothkoGlassRuntime.removeListener(old.runtimeListener)
++                if (view.foreground === old.drawable) {
++                    view.foreground = null
++                }
++            }
++        }
++
 +        val drawable =
 +            LiquidGlassDrawable(style = GlassStyle.OFF, overlayOnly = true).apply {
 +                setCornerRadius(cornerRadiusPx)
 +                setIntensity(intensity)
 +            }
 +
-+        fun applyCurrentStyle() {
++        fun applyCurrentStyle(target: View) {
 +            val style =
 +                when (surface) {
 +                    Surface.VOLUME -> RothkoGlassRuntime.getCurrentVolumeStyle()
 +                    Surface.QS_MEDIA -> RothkoGlassRuntime.getCurrentQsStyle()
 +                }
 +            if (style == GlassStyle.OFF) {
-+                if (view.foreground === drawable) {
-+                    view.foreground = null
++                if (target.foreground === drawable) {
++                    target.foreground = null
 +                }
 +            } else {
 +                drawable.setStyle(style)
-+                drawable.setDarkTheme(isDarkTheme(view.context))
-+                drawable.setAccentColor(resolveAccentColor(view.context))
-+                if (view.foreground !== drawable) {
-+                    view.foreground = drawable
++                drawable.setDarkTheme(isDarkTheme(target.context))
++                drawable.setAccentColor(resolveAccentColor(target.context))
++                if (target.foreground !== drawable) {
++                    target.foreground = drawable
 +                } else {
 +                    drawable.invalidateSelf()
 +                }
 +            }
 +        }
 +
-+        val listener = Runnable { view.post { applyCurrentStyle() } }
++        val viewRef = WeakReference(view)
++        val listener = Runnable {
++            val target = viewRef.get() ?: return@Runnable
++            target.post { applyCurrentStyle(target) }
++        }
 +        val attachListener =
 +            object : View.OnAttachStateChangeListener {
 +                override fun onViewAttachedToWindow(v: View) {
 +                    RothkoGlassRuntime.addListener(listener)
-+                    applyCurrentStyle()
++                    applyCurrentStyle(v)
 +                }
 +
 +                override fun onViewDetachedFromWindow(v: View) {
 +                    RothkoGlassRuntime.removeListener(listener)
 +                }
 +            }
++        synchronized(bindings) {
++            bindings[view] = Binding(drawable, listener, attachListener)
++        }
 +        view.addOnAttachStateChangeListener(attachListener)
 +        if (view.isAttachedToWindow) {
 +            RothkoGlassRuntime.addListener(listener)
 +        }
-+        applyCurrentStyle()
++        applyCurrentStyle(view)
 +    }
 +
 +    @JvmStatic
@@ -9488,7 +9556,7 @@ index 22525f492..229e4e46e 100644
  
              canvas.restore();
          }
-@@ -246,7 +259,52 @@ public class NotificationBackgroundView extends View implements Dumpable,
+@@ -246,7 +259,51 @@ public class NotificationBackgroundView extends View implements Dumpable,
              }
              drawable.setBounds(left, top, right, bottom);
              drawable.draw(canvas);
@@ -9530,9 +9598,8 @@ index 22525f492..229e4e46e 100644
 +            mRothkoGlassOverlay = new LiquidGlassDrawable(style, /* overlayOnly= */ true);
 +            mRothkoGlassOverlay.setIntensity(0.72f);
 +        }
-+        final float radius = Math.max(mCornerRadii[0], mCornerRadii[4]);
 +        mRothkoGlassOverlay.setStyle(style);
-+        mRothkoGlassOverlay.setCornerRadius(radius);
++        mRothkoGlassOverlay.setCornerRadii(mCornerRadii[0], mCornerRadii[4]);
 +        mRothkoGlassOverlay.setDarkTheme(mRothkoDarkTheme);
 +        mRothkoGlassOverlay.setAccentColor(mRothkoAccentColor);
 +        mRothkoGlassOverlay.setAlpha(mDrawableAlpha);
