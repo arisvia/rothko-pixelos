@@ -1,4 +1,4 @@
-From 829c933908dcb8db3e2ae3be9850496529c3671a Mon Sep 17 00:00:00 2001
+From d212e09ff0e9a8503702263fb66b912b19e8a0a9 Mon Sep 17 00:00:00 2001
 From: tunkoal <tunkoal@163.com>
 Date: Sat, 14 Nov 2026 01:32:32 +0800
 Subject: [PATCH 1/3] rothko: adapt frameworks/native integration to Android 17
@@ -718,7 +718,7 @@ index 6b36a85..d67038f 100644
 2.53.0
 
 
-From 7ad612d9067b307cb18bdb679d99ac63699cf788 Mon Sep 17 00:00:00 2001
+From 9557c7de709de58cba16190bfe8150491ba3e677 Mon Sep 17 00:00:00 2001
 From: arisvia <160387885+arisvia@users.noreply.github.com>
 Date: Tue, 1 Dec 2026 22:44:28 +0800
 Subject: [PATCH 2/3] libui: cache unsupported SMPTE2094_50 metadata in
@@ -776,7 +776,7 @@ index d4ec87d..b527f1a 100644
 2.53.0
 
 
-From d0670b7d3ae2e18a50e5fac32698c77c580788a8 Mon Sep 17 00:00:00 2001
+From d3cd9aee11b30a1b5d9a4c6d692231e3991db0f3 Mon Sep 17 00:00:00 2001
 From: arisvia <160387885+arisvia@users.noreply.github.com>
 Date: Wed, 2 Dec 2026 11:07:57 +0800
 Subject: [PATCH 3/3] renderengine: optimize KawaseBlurDualFilterV2 for TBDR
@@ -792,13 +792,15 @@ Subject: [PATCH 3/3] renderengine: optimize KawaseBlurDualFilterV2 for TBDR
   Ganesh contexts, avoiding per-frame unbudgeted SkSurfaces::RenderTarget
   allocations while supporting concurrent blur regions and clean resize
   eviction.
+
+Change-Id: Ic7de260284efbe4aaadd0596eabe4f3280508d49
 ---
- .../skia/filters/KawaseBlurDualFilterV2.cpp   | 110 +++++++++++++++---
+ .../skia/filters/KawaseBlurDualFilterV2.cpp   | 118 +++++++++++++++---
  .../skia/filters/KawaseBlurDualFilterV2.h     |  18 +++
- 2 files changed, 113 insertions(+), 15 deletions(-)
+ 2 files changed, 121 insertions(+), 15 deletions(-)
 
 diff --git a/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.cpp b/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.cpp
-index 28ae594..5686181 100644
+index 28ae594..89d9f9d 100644
 --- a/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.cpp
 +++ b/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.cpp
 @@ -18,6 +18,7 @@
@@ -862,7 +864,7 @@ index 28ae594..5686181 100644
      const bool isProtected = context->supportsProtectedContent();
      bool usesPreallocatedTextures =
              FlagManager::getInstance().window_blur_kawase2_preallocate_buffers() &&
-@@ -244,9 +251,86 @@ sk_sp<SkImage> KawaseBlurDualFilterV2::generateTemporaryImage(SkiaGpuContext* co
+@@ -244,9 +251,90 @@ sk_sp<SkImage> KawaseBlurDualFilterV2::generateTemporaryImage(SkiaGpuContext* co
      sk_sp<SkSurface> surfaces[kMaxSurfaces];
      SkImageInfo imageInfos[kMaxSurfaces];
      if (!usesPreallocatedTextures) {
@@ -887,7 +889,7 @@ index 28ae594..5686181 100644
 +                    int bestMatchSlot = -1;
 +                    uint64_t bestMatchToken = std::numeric_limits<uint64_t>::max();
 +                    int emptySlot = -1;
-+                    int lruSlot = 0;
++                    int lruSlot = -1;
 +                    uint64_t lruToken = std::numeric_limits<uint64_t>::max();
 +
 +                    for (int s = 0; s < kPoolCapacity; s++) {
@@ -896,11 +898,14 @@ index 28ae594..5686181 100644
 +                            if (emptySlot < 0) emptySlot = s;
 +                            continue;
 +                        }
++                        if (!candidate.surface->unique()) {
++                            continue;
++                        }
 +                        if (candidate.lastUsedToken < lruToken) {
 +                            lruToken = candidate.lastUsedToken;
 +                            lruSlot = s;
 +                        }
-+                        if (candidate.surface->unique() && candidate.width == info.width() &&
++                        if (candidate.width == info.width() &&
 +                            candidate.height == info.height() &&
 +                            SkColorSpace::Equals(candidate.colorSpace.get(), info.colorSpace()) &&
 +                            candidate.lastUsedToken < bestMatchToken) {
@@ -918,7 +923,8 @@ index 28ae594..5686181 100644
 +                        PooledSurface& entry = mSurfacePool[bestMatchSlot][i];
 +                        entry.lastUsedToken = token;
 +                        surfaces[i] = entry.surface;
-+                    } else if (emptySlot >= 0 || (token - lruToken) >= kPoolCapacity) {
++                    } else if (emptySlot >= 0 ||
++                               (lruSlot >= 0 && (token - lruToken) >= kPoolCapacity)) {
 +                        const int targetSlot = (emptySlot >= 0) ? emptySlot : lruSlot;
 +                        sk_sp<SkSurface> created = makeSurface(info);
 +                        PooledSurface& entry = mSurfacePool[targetSlot][i];
@@ -953,7 +959,7 @@ index 28ae594..5686181 100644
      } else {
          for (int i = 0; i < kMaxSurfaces; i++) {
 diff --git a/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.h b/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.h
-index 5984e70..f983da0 100644
+index 5984e70..2a19b88 100644
 --- a/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.h
 +++ b/libs/renderengine/skia/filters/KawaseBlurDualFilterV2.h
 @@ -17,9 +17,12 @@

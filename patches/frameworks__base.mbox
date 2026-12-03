@@ -1,4 +1,4 @@
-From 935e035d61991b97f31681340ac328099c68b6a3 Mon Sep 17 00:00:00 2001
+From 7b805ff47b84b1f7ef9c5042d6b0ae39e8b1d32d Mon Sep 17 00:00:00 2001
 From: tunkoal <tunkoal@163.com>
 Date: Sat, 14 Nov 2026 01:32:32 +0800
 Subject: [PATCH 1/9] rothko: adapt frameworks/base integration to Android 17
@@ -3370,7 +3370,7 @@ index 0c60f65c7..f1798dbc0 100644
 2.53.0
 
 
-From 84392d6466038c40fb80128b803d244a31691d8f Mon Sep 17 00:00:00 2001
+From b50d7532299068c4e5a61b63e6ab5ebe19045243 Mon Sep 17 00:00:00 2001
 From: tunkoal <tunkoal@163.com>
 Date: Sat, 14 Nov 2026 10:17:18 +0800
 Subject: [PATCH 2/9] display: restore the device brightness reason Javadoc
@@ -3400,7 +3400,7 @@ index 3db4bcb6e..aa1e6d5bc 100644
 2.53.0
 
 
-From a327e6755479e052d81aa34460e403d7615c0891 Mon Sep 17 00:00:00 2001
+From 30dcd1211c784aa788c29749d2fc3846a36edc9c Mon Sep 17 00:00:00 2001
 From: tunkoal <tunkoal@163.com>
 Date: Sun, 15 Nov 2026 01:20:27 +0800
 Subject: [PATCH 3/9] rothko: keep UDFPS overlay-hidden event outside SDK API
@@ -3432,7 +3432,7 @@ index 6ccf3baac..946a5a939 100644
 2.53.0
 
 
-From c4317ac67ebcdecd65745d83855cdb3aa4ec97b4 Mon Sep 17 00:00:00 2001
+From e9318c7f2fdd50e16666c7a6e23628105f8785b7 Mon Sep 17 00:00:00 2001
 From: tunkoal <tunkoal@163.com>
 Date: Wed, 18 Nov 2026 08:58:09 +0800
 Subject: [PATCH 4/9] SystemUI: recover AOD drawing on the next scheduled clock
@@ -3483,7 +3483,7 @@ index 7c8f59247..33fa87c72 100644
 2.53.0
 
 
-From e6d5d172e7ba310b827e79b8d2d21335216557e9 Mon Sep 17 00:00:00 2001
+From b87aa173b2b256c7920f56ddc2496c229caf98ce Mon Sep 17 00:00:00 2001
 From: tunkoal <tunkoal@163.com>
 Date: Wed, 18 Nov 2026 09:22:13 +0800
 Subject: [PATCH 5/9] SystemUI: use the upstream AOD clock tick delivery
@@ -3511,7 +3511,7 @@ index 33fa87c72..1947fb742 100644
 2.53.0
 
 
-From 510de39cae86cd59e90153c963f3349df475f719 Mon Sep 17 00:00:00 2001
+From 9d3533594fc6d289e02707affc5008fb871cb9a5 Mon Sep 17 00:00:00 2001
 From: tunkoal <tunkoal@163.com>
 Date: Wed, 18 Nov 2026 22:29:06 +0800
 Subject: [PATCH 6/9] SystemUI: allow AOD sensor buckets to confirm dimming
@@ -3660,7 +3660,7 @@ index 59310bfef..b25bb520b 100644
 2.53.0
 
 
-From 26eff499d68063b5f135096f8163fa15d5a915bf Mon Sep 17 00:00:00 2001
+From 641f640f79ab36eb01b93607b8f2a2e63c429ed6 Mon Sep 17 00:00:00 2001
 From: Rothko PixelOS Builder <builder@rothko-pixelos.local>
 Date: Sun, 29 Nov 2026 09:10:00 +0800
 Subject: [PATCH 7/9] rothko: prefix private core/res symbols with zzzz_rothko_
@@ -3818,7 +3818,7 @@ index 8a50ca48b..a442e899c 100644
 2.53.0
 
 
-From c5971da815b1f01badd294ad3f74796016ea0ef4 Mon Sep 17 00:00:00 2001
+From dc2583f94d949f600c2876907a59505501e753da Mon Sep 17 00:00:00 2001
 From: arisvia <160387885+arisvia@users.noreply.github.com>
 Date: Wed, 2 Dec 2026 11:19:24 +0800
 Subject: [PATCH 8/9] SystemUI: add Rothko Liquid Glass engine and Dynamic
@@ -3841,25 +3841,25 @@ Subject: [PATCH 8/9] SystemUI: add Rothko Liquid Glass engine and Dynamic
  .../values-zh-rCN/rothko_island_strings.xml   |  44 +
  .../res/values/rothko_island_strings.xml      |  45 +
  .../dagger/ReferenceSystemUIModule.java       |   2 +
- .../rothkoglass/LiquidGlassDrawable.kt        | 201 ++++
- .../rothkoglass/LiquidGlassModifiers.kt       | 205 +++++
- .../rothkoglass/LiquidGlassShaders.kt         | 285 ++++++
- .../systemui/rothkoglass/RothkoGlassConfig.kt |  96 ++
+ .../rothkoglass/LiquidGlassDrawable.kt        | 213 +++++
+ .../rothkoglass/LiquidGlassModifiers.kt       | 244 +++++
+ .../rothkoglass/LiquidGlassShaders.kt         | 302 ++++++
+ .../systemui/rothkoglass/RothkoGlassConfig.kt | 113 +++
  .../rothkoisland/RothkoIslandStartable.kt     |  67 ++
  .../dagger/RothkoEnhancementsModule.kt        |  43 +
  .../rothkoisland/data/BluetoothEventSource.kt | 159 ++++
- .../rothkoisland/data/ChargingEventSource.kt  | 221 +++++
+ .../rothkoisland/data/ChargingEventSource.kt  | 219 +++++
  .../data/IslandSettingsRepository.kt          | 153 +++
- .../rothkoisland/data/MediaEventSource.kt     | 387 ++++++++
- .../data/NotificationPreviewEventSource.kt    | 194 ++++
+ .../rothkoisland/data/MediaEventSource.kt     | 394 ++++++++
+ .../data/NotificationPreviewEventSource.kt    | 200 ++++
  .../data/OngoingChipEventSource.kt            | 252 +++++
  .../data/RothkoIslandChipsRefiner.kt          |  60 ++
- .../domain/RothkoIslandAggregator.kt          | 517 +++++++++++
+ .../domain/RothkoIslandAggregator.kt          | 522 +++++++++++
  .../rothkoisland/domain/model/IslandEvent.kt  | 211 +++++
- .../ui/RothkoIslandWindowController.kt        | 435 +++++++++
+ .../ui/RothkoIslandWindowController.kt        | 460 +++++++++
  .../rothkoisland/ui/compose/ExpandedCards.kt  | 870 ++++++++++++++++++
- .../ui/compose/RothkoIslandOverlay.kt         | 585 ++++++++++++
- 21 files changed, 5032 insertions(+)
+ .../ui/compose/RothkoIslandOverlay.kt         | 610 ++++++++++++
+ 21 files changed, 5183 insertions(+)
  create mode 100644 packages/SystemUI/res/values-zh-rCN/rothko_island_strings.xml
  create mode 100644 packages/SystemUI/res/values/rothko_island_strings.xml
  create mode 100644 packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassDrawable.kt
@@ -4004,7 +4004,7 @@ index 9b2c98685..ab43d9c10 100644
          StatusBarPhoneModule.class,
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassDrawable.kt b/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassDrawable.kt
 new file mode 100644
-index 000000000..9a30392ff
+index 000000000..488840d72
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassDrawable.kt
 @@ -0,0 +1,213 @@
@@ -4223,10 +4223,10 @@ index 000000000..9a30392ff
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassModifiers.kt b/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassModifiers.kt
 new file mode 100644
-index 000000000..519f87132
+index 000000000..34413996a
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassModifiers.kt
-@@ -0,0 +1,213 @@
+@@ -0,0 +1,244 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -4245,9 +4245,11 @@ index 000000000..519f87132
 +
 +package com.android.systemui.rothkoglass
 +
++import android.graphics.RenderEffect
++import androidx.compose.runtime.remember
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.composed
-+import androidx.compose.ui.draw.drawWithCache
++import androidx.compose.ui.draw.drawWithContent
 +import androidx.compose.ui.geometry.CornerRadius
 +import androidx.compose.ui.geometry.Offset
 +import androidx.compose.ui.graphics.Color
@@ -4258,9 +4260,19 @@ index 000000000..519f87132
 +import androidx.compose.ui.unit.Dp
 +import androidx.compose.ui.unit.dp
 +
++private class RefractionEffectCache {
++    var widthPx: Float = -1f
++    var heightPx: Float = -1f
++    var cornerRadiusPx: Float = -1f
++    var refractionPx: Float = -1f
++    var effect: androidx.compose.ui.graphics.RenderEffect? = null
++}
++
 +/**
 + * Draws a Liquid Glass or Frosted Light surface behind Compose content using cached AGSL
-+ * RuntimeShaders. Returns [Modifier] untouched when [style] is [GlassStyle.OFF].
++ * RuntimeShaders. Shaders are compiled once per [style] via [remember] rather than inside
++ * `drawWithCache`, preventing 120Hz shader recompilation during spring size animations.
++ * Returns [Modifier] untouched when [style] is [GlassStyle.OFF].
 + */
 +fun Modifier.rothkoLiquidGlassSurface(
 +    cornerRadius: Dp,
@@ -4281,91 +4293,108 @@ index 000000000..519f87132
 +): Modifier {
 +    if (style == GlassStyle.OFF) return this
 +
-+    val surfaceModifier = this.drawWithCache {
-+        val radiusPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
-+        val shader = when (style) {
-+            GlassStyle.LIQUID -> LiquidGlassShaders.createSurfaceShader()
-+            GlassStyle.FROSTED -> LiquidGlassShaders.createFrostedShader()
-+            GlassStyle.OFF -> null
++    return this.composed {
++        val shader = remember(style) {
++            when (style) {
++                GlassStyle.LIQUID -> LiquidGlassShaders.createSurfaceShader()
++                GlassStyle.FROSTED -> LiquidGlassShaders.createFrostedShader()
++                GlassStyle.OFF -> null
++            }
 +        }
++        val brush = remember(shader) { shader?.let { ShaderBrush(it) } }
++        val refractionShader = remember(enableEdgeRefraction, style) {
++            if (enableEdgeRefraction && style == GlassStyle.LIQUID) {
++                LiquidGlassShaders.createRefractionShader()
++            } else {
++                null
++            }
++        }
++        val refractionCache = remember(refractionShader) { RefractionEffectCache() }
 +
-+        if (shader != null && size.width > 1f && size.height > 1f) {
-+            val brush = ShaderBrush(shader)
-+            onDrawWithContent {
-+                shader.setFloatUniform("uResolution", size.width, size.height)
-+                shader.setFloatUniform("uCornerRadius", radiusPx)
-+                shader.setFloatUniform("uBottomCornerRadius", radiusPx)
-+                shader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
-+                shader.setFloatUniform("uOverlayOnly", if (overlayOnly) 1f else 0f)
-+                shader.setFloatUniform(
-+                    "uTintColor",
-+                    tintColor.red,
-+                    tintColor.green,
-+                    tintColor.blue,
-+                    tintColor.alpha,
-+                )
-+                if (style == GlassStyle.LIQUID) {
-+                    val curTime = timeProvider?.invoke() ?: timeSeconds
-+                    val curTouchPos = touchPosProvider?.invoke() ?: touchPos
-+                    val curTouchStrength = touchStrengthProvider?.invoke() ?: touchStrength
-+                    shader.setFloatUniform("uTime", curTime)
-+                    shader.setFloatUniform("uTouchPos", curTouchPos.x, curTouchPos.y)
-+                    shader.setFloatUniform("uTouchStrength", curTouchStrength)
-+                    shader.setFloatUniform("uIntensity", intensity)
++        val surfaceModifier =
++            Modifier.drawWithContent {
++                val radiusPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
++                if (shader != null && brush != null && size.width > 1f && size.height > 1f) {
++                    shader.setFloatUniform("uResolution", size.width, size.height)
++                    shader.setFloatUniform("uCornerRadius", radiusPx)
++                    shader.setFloatUniform("uBottomCornerRadius", radiusPx)
++                    shader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
++                    shader.setFloatUniform("uOverlayOnly", if (overlayOnly) 1f else 0f)
 +                    shader.setFloatUniform(
-+                        "uAccentColor",
-+                        accentColor.red,
-+                        accentColor.green,
-+                        accentColor.blue,
-+                        accentColor.alpha,
++                        "uTintColor",
++                        tintColor.red,
++                        tintColor.green,
++                        tintColor.blue,
++                        tintColor.alpha,
++                    )
++                    if (style == GlassStyle.LIQUID) {
++                        val curTime = timeProvider?.invoke() ?: timeSeconds
++                        val curTouchPos = touchPosProvider?.invoke() ?: touchPos
++                        val curTouchStrength = touchStrengthProvider?.invoke() ?: touchStrength
++                        shader.setFloatUniform("uTime", curTime)
++                        shader.setFloatUniform("uTouchPos", curTouchPos.x, curTouchPos.y)
++                        shader.setFloatUniform("uTouchStrength", curTouchStrength)
++                        shader.setFloatUniform("uIntensity", intensity)
++                        shader.setFloatUniform(
++                            "uAccentColor",
++                            accentColor.red,
++                            accentColor.green,
++                            accentColor.blue,
++                            accentColor.alpha,
++                        )
++                    }
++
++                    if (overlayOnly) {
++                        drawContent()
++                        drawRect(brush = brush)
++                    } else {
++                        drawRect(brush = brush)
++                        drawContent()
++                    }
++                } else {
++                    // Safe fallback if shader compilation ever fails.
++                    val fallbackBorder = Color.White.copy(alpha = if (isDark) 0.24f else 0.35f)
++                    if (!overlayOnly) {
++                        drawRoundRect(
++                            color = tintColor,
++                            cornerRadius = CornerRadius(radiusPx, radiusPx),
++                        )
++                    }
++                    drawContent()
++                    drawRoundRect(
++                        color = fallbackBorder,
++                        cornerRadius = CornerRadius(radiusPx, radiusPx),
++                        style = Stroke(width = 1.dp.toPx()),
 +                    )
 +                }
-+
-+                if (overlayOnly) {
-+                    drawContent()
-+                    drawRect(brush = brush)
-+                } else {
-+                    drawRect(brush = brush)
-+                    drawContent()
-+                }
 +            }
-+        } else {
-+            // Safe fallback if shader compilation ever fails.
-+            val fallbackBorder = Color.White.copy(alpha = if (isDark) 0.24f else 0.35f)
-+            onDrawWithContent {
-+                if (!overlayOnly) {
-+                    drawRoundRect(color = tintColor, cornerRadius = CornerRadius(radiusPx, radiusPx))
-+                }
-+                drawContent()
-+                drawRoundRect(
-+                    color = fallbackBorder,
-+                    cornerRadius = CornerRadius(radiusPx, radiusPx),
-+                    style = Stroke(width = 1.dp.toPx()),
-+                )
-+            }
-+        }
-+    }
 +
-+    if (!enableEdgeRefraction || style != GlassStyle.LIQUID) {
-+        return surfaceModifier
-+    }
-+
-+    return surfaceModifier.composed {
-+        val refractionShader = androidx.compose.runtime.remember {
-+            LiquidGlassShaders.createRefractionShader()
-+        }
 +        if (refractionShader == null) {
-+            Modifier
++            surfaceModifier
 +        } else {
-+            Modifier.graphicsLayer {
++            surfaceModifier.graphicsLayer {
 +                val radiusPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
-+                renderEffect = LiquidGlassShaders.createEdgeRefractionRenderEffect(
-+                    shader = refractionShader,
-+                    widthPx = size.width,
-+                    heightPx = size.height,
-+                    cornerRadiusPx = radiusPx,
-+                    refractionPx = refractionPx,
-+                )?.asComposeRenderEffect()
++                if (
++                    refractionCache.widthPx != size.width ||
++                        refractionCache.heightPx != size.height ||
++                        refractionCache.cornerRadiusPx != radiusPx ||
++                        refractionCache.refractionPx != refractionPx
++                ) {
++                    refractionCache.widthPx = size.width
++                    refractionCache.heightPx = size.height
++                    refractionCache.cornerRadiusPx = radiusPx
++                    refractionCache.refractionPx = refractionPx
++                    val androidEffect: RenderEffect? =
++                        LiquidGlassShaders.createEdgeRefractionRenderEffect(
++                            shader = refractionShader,
++                            widthPx = size.width,
++                            heightPx = size.height,
++                            cornerRadiusPx = radiusPx,
++                            refractionPx = refractionPx,
++                        )
++                    refractionCache.effect = androidEffect?.asComposeRenderEffect()
++                }
++                renderEffect = refractionCache.effect
 +            }
 +        }
 +    }
@@ -4384,14 +4413,16 @@ index 000000000..519f87132
 +    isActive: Boolean,
 +): Modifier {
 +    if (style == GlassStyle.OFF) return this
-+    return this.drawWithCache {
-+        val shader = when (style) {
-+            GlassStyle.LIQUID -> LiquidGlassShaders.createSurfaceShader()
-+            GlassStyle.FROSTED -> LiquidGlassShaders.createFrostedShader()
-+            GlassStyle.OFF -> null
++    return this.composed {
++        val shader = remember(style) {
++            when (style) {
++                GlassStyle.LIQUID -> LiquidGlassShaders.createSurfaceShader()
++                GlassStyle.FROSTED -> LiquidGlassShaders.createFrostedShader()
++                GlassStyle.OFF -> null
++            }
 +        }
-+        val brush = shader?.let { ShaderBrush(it) }
-+        onDrawWithContent {
++        val brush = remember(shader) { shader?.let { ShaderBrush(it) } }
++        Modifier.drawWithContent {
 +            drawContent()
 +            if (shader != null && brush != null && size.width > 1f && size.height > 1f) {
 +                val rPx = cornerRadius().toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
@@ -4442,7 +4473,7 @@ index 000000000..519f87132
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassShaders.kt b/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassShaders.kt
 new file mode 100644
-index 000000000..38c835f9c
+index 000000000..4357bccd1
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoglass/LiquidGlassShaders.kt
 @@ -0,0 +1,302 @@
@@ -4750,7 +4781,7 @@ index 000000000..38c835f9c
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassConfig.kt b/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassConfig.kt
 new file mode 100644
-index 000000000..a863e1947
+index 000000000..e20db4e5b
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassConfig.kt
 @@ -0,0 +1,113 @@
@@ -5156,7 +5187,7 @@ index 000000000..6e562b5b0
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoisland/data/ChargingEventSource.kt b/packages/SystemUI/src/com/android/systemui/rothkoisland/data/ChargingEventSource.kt
 new file mode 100644
-index 000000000..726532a75
+index 000000000..4e6f283b6
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoisland/data/ChargingEventSource.kt
 @@ -0,0 +1,219 @@
@@ -5540,7 +5571,7 @@ index 000000000..535df871a
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoisland/data/MediaEventSource.kt b/packages/SystemUI/src/com/android/systemui/rothkoisland/data/MediaEventSource.kt
 new file mode 100644
-index 000000000..667e1262f
+index 000000000..f2b3c3d83
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoisland/data/MediaEventSource.kt
 @@ -0,0 +1,394 @@
@@ -5940,7 +5971,7 @@ index 000000000..667e1262f
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoisland/data/NotificationPreviewEventSource.kt b/packages/SystemUI/src/com/android/systemui/rothkoisland/data/NotificationPreviewEventSource.kt
 new file mode 100644
-index 000000000..dc9593fec
+index 000000000..bd6a6dac3
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoisland/data/NotificationPreviewEventSource.kt
 @@ -0,0 +1,200 @@
@@ -6470,10 +6501,10 @@ index 000000000..6b0885635
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoisland/domain/RothkoIslandAggregator.kt b/packages/SystemUI/src/com/android/systemui/rothkoisland/domain/RothkoIslandAggregator.kt
 new file mode 100644
-index 000000000..600b86223
+index 000000000..f8d1d0d7c
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoisland/domain/RothkoIslandAggregator.kt
-@@ -0,0 +1,519 @@
+@@ -0,0 +1,522 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -6531,6 +6562,7 @@ index 000000000..600b86223
 +import kotlinx.coroutines.flow.StateFlow
 +import kotlinx.coroutines.flow.asStateFlow
 +import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.flow.distinctUntilChanged
 +import kotlinx.coroutines.launch
 +
 +/**
@@ -6706,10 +6738,21 @@ index 000000000..600b86223
 +            }
 +
 +        scope.launch {
-+            combine(eventsFlow, envFlow) { ev, env -> buildUiState(ev, env) }.collect { state ->
-+                _uiState.value = state
-+                scheduleNextExpiryIfNeeded(state)
-+            }
++            combine(eventsFlow, envFlow) { ev, env -> buildUiState(ev, env) }
++                .distinctUntilChanged()
++                .collect { state ->
++                    if (state.displayMode == IslandDisplayMode.HIDDEN) {
++                        if (_isExpanded.value) {
++                            _isExpanded.value = false
++                            autoCollapseJob?.cancel()
++                        }
++                        if (state.activeEvents.isEmpty() && _pinnedEventId.value != null) {
++                            _pinnedEventId.value = null
++                        }
++                    }
++                    _uiState.value = state
++                    scheduleNextExpiryIfNeeded(state)
++                }
 +        }
 +    }
 +
@@ -6743,10 +6786,6 @@ index 000000000..600b86223
 +        ongoingSource.isSuppressedByEnvironment = suppressedByEnv
 +
 +        if (suppressedByEnv) {
-+            if (_isExpanded.value) {
-+                _isExpanded.value = false
-+                autoCollapseJob?.cancel()
-+            }
 +            return IslandUiState(
 +                displayMode = IslandDisplayMode.HIDDEN,
 +                primaryEvent = null,
@@ -6792,11 +6831,6 @@ index 000000000..600b86223
 +        }
 +
 +        if (candidates.isEmpty()) {
-+            if (_isExpanded.value) {
-+                _isExpanded.value = false
-+                autoCollapseJob?.cancel()
-+            }
-+            _pinnedEventId.value = null
 +            return IslandUiState(
 +                displayMode = IslandDisplayMode.HIDDEN,
 +                primaryEvent = null,
@@ -7212,10 +7246,10 @@ index 000000000..1c06c691e
 +)
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoisland/ui/RothkoIslandWindowController.kt b/packages/SystemUI/src/com/android/systemui/rothkoisland/ui/RothkoIslandWindowController.kt
 new file mode 100644
-index 000000000..a13fe91db
+index 000000000..363011e2f
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoisland/ui/RothkoIslandWindowController.kt
-@@ -0,0 +1,435 @@
+@@ -0,0 +1,460 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -7236,6 +7270,7 @@ index 000000000..a13fe91db
 +
 +import android.content.Context
 +import android.content.res.Configuration
++import android.graphics.Canvas
 +import android.graphics.PixelFormat
 +import android.graphics.Rect
 +import android.util.Log
@@ -7292,7 +7327,7 @@ index 000000000..a13fe91db
 +    private val started = AtomicBoolean(false)
 +
 +    private var rootView: RothkoIslandWindowRootView? = null
-+    private var blurBackdropView: View? = null
++    private var blurBackdropView: BlurBackdropView? = null
 +    private var blurDrawable: BackgroundBlurDrawable? = null
 +    private var isAttached = false
 +
@@ -7303,6 +7338,15 @@ index 000000000..a13fe91db
 +    private var lastBlurBottom = 0
 +    private var lastBlurCornerPx = 0f
 +    private var lastBlurRadiusPx = 0
++
++    private fun resetBlurCache() {
++        lastBlurLeft = 0
++        lastBlurTop = 0
++        lastBlurRight = 0
++        lastBlurBottom = 0
++        lastBlurCornerPx = 0f
++        lastBlurRadiusPx = 0
++    }
 +
 +    private val insetsListener =
 +        ViewTreeObserver.OnComputeInternalInsetsListener { inoutInfo ->
@@ -7352,12 +7396,13 @@ index 000000000..a13fe91db
 +                onDetached = { view ->
 +                    view.viewTreeObserver.removeOnComputeInternalInsetsListener(insetsListener)
 +                    blurDrawable = null
-+                    blurBackdropView?.background = null
++                    blurBackdropView?.drawable = null
++                    resetBlurCache()
 +                },
 +            )
 +
 +        val backdrop =
-+            View(context).apply {
++            BlurBackdropView(context).apply {
 +                layoutParams =
 +                    FrameLayout.LayoutParams(
 +                        ViewGroup.LayoutParams.MATCH_PARENT,
@@ -7434,7 +7479,10 @@ index 000000000..a13fe91db
 +        if (!isAttached) return
 +        activeTouchableRect.setEmpty()
 +        blurDrawable?.setBlurRadius(0)
++        blurDrawable?.setVisible(false, false)
 +        blurDrawable = null
++        blurBackdropView?.drawable = null
++        resetBlurCache()
 +        val view = rootView
 +        rootView = null
 +        blurBackdropView = null
@@ -7451,14 +7499,16 @@ index 000000000..a13fe91db
 +    private fun initBlurDrawable(root: View) {
 +        val vri = root.viewRootImpl ?: return
 +        val backdrop = blurBackdropView ?: return
++        resetBlurCache()
 +        try {
 +            val drawable = vri.createBackgroundBlurDrawable().apply {
 +                setBlurRadius(0)
 +                setCornerRadius(0f)
 +                setColor(0)
++                setVisible(false, false)
 +            }
 +            blurDrawable = drawable
-+            backdrop.background = drawable
++            backdrop.drawable = drawable
 +        } catch (t: Throwable) {
 +            Log.w(TAG, "Cross-window BackgroundBlurDrawable unavailable", t)
 +        }
@@ -7534,28 +7584,37 @@ index 000000000..a13fe91db
 +
 +            if (targetBlurPx <= 0 || blurBounds.isEmpty) {
 +                drawable.setBlurRadius(0)
-+                backdrop.visibility = View.INVISIBLE
++                drawable.setVisible(false, false)
++                backdrop.invalidate()
 +            } else {
-+                backdrop.visibility = View.VISIBLE
-+                val lp = backdrop.layoutParams as FrameLayout.LayoutParams
-+                val targetW = blurBounds.width().coerceAtLeast(1)
-+                val targetH = blurBounds.height().coerceAtLeast(1)
-+                if (
-+                    lp.width != targetW ||
-+                        lp.height != targetH ||
-+                        lp.leftMargin != blurBounds.left ||
-+                        lp.topMargin != blurBounds.top
-+                ) {
-+                    lp.width = targetW
-+                    lp.height = targetH
-+                    lp.leftMargin = blurBounds.left
-+                    lp.topMargin = blurBounds.top
-+                    backdrop.layoutParams = lp
-+                }
++                drawable.setVisible(true, false)
++                drawable.setBounds(
++                    blurBounds.left,
++                    blurBounds.top,
++                    blurBounds.right,
++                    blurBounds.bottom,
++                )
 +                drawable.setCornerRadius(cornerRadiusPx)
 +                drawable.setBlurRadius(targetBlurPx)
 +                backdrop.invalidate()
 +            }
++        }
++    }
++
++    /**
++     * Full-window non-layout-mutating host for [BackgroundBlurDrawable]. Updating the drawable's
++     * bounds directly moves its internal RenderNode asynchronously without triggering
++     * `requestLayout()` or WindowManager `relayoutWindow` Binder IPC during 120Hz springs.
++     */
++    private class BlurBackdropView(context: Context) : View(context) {
++        var drawable: BackgroundBlurDrawable? = null
++
++        init {
++            setWillNotDraw(false)
++        }
++
++        override fun onDraw(canvas: Canvas) {
++            drawable?.draw(canvas)
 +        }
 +    }
 +
@@ -8529,10 +8588,10 @@ index 000000000..feb2603dd
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoisland/ui/compose/RothkoIslandOverlay.kt b/packages/SystemUI/src/com/android/systemui/rothkoisland/ui/compose/RothkoIslandOverlay.kt
 new file mode 100644
-index 000000000..5424eb443
+index 000000000..a50d38ed6
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoisland/ui/compose/RothkoIslandOverlay.kt
-@@ -0,0 +1,597 @@
+@@ -0,0 +1,610 @@
 +/*
 + * Copyright (C) 2026 The PixelOS Project
 + *
@@ -8596,7 +8655,6 @@ index 000000000..5424eb443
 +import androidx.compose.runtime.withFrameNanos
 +import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
-+import androidx.compose.ui.draw.alpha
 +import androidx.compose.ui.draw.clip
 +import androidx.compose.ui.geometry.Offset
 +import androidx.compose.ui.graphics.Color
@@ -8645,7 +8703,7 @@ index 000000000..5424eb443
 +    val glassStyle = uiState.settings.glassConfig.islandStyle
 +
 +    if (mode == IslandDisplayMode.HIDDEN || event == null) {
-+        LaunchedEffect(mode) {
++        LaunchedEffect(mode, event == null, glassStyle, uiState.blurSupported) {
 +            onVisualBoundsChanged(
 +                Rect(),
 +                Rect(),
@@ -8685,16 +8743,20 @@ index 000000000..5424eb443
 +            is IslandEvent.NotificationPreview -> 228.dp
 +        }
 +
++    val targetWidthDp = if (isExpanded) expandedWidthDp else compactWidthDp
++    val targetHeightDp = if (isExpanded) expandedHeightDp else compactHeightDp
++    val targetTopDp = if (isExpanded) (compactTopDp + 4.dp) else compactTopDp
++
 +    val springDp = remember {
 +        spring<Dp>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
 +    }
 +    val animatedWidth by animateDpAsState(
-+        targetValue = if (isExpanded) expandedWidthDp else compactWidthDp,
++        targetValue = targetWidthDp,
 +        animationSpec = springDp,
 +        label = "island_width",
 +    )
 +    val animatedHeight by animateDpAsState(
-+        targetValue = if (isExpanded) expandedHeightDp else compactHeightDp,
++        targetValue = targetHeightDp,
 +        animationSpec = springDp,
 +        label = "island_height",
 +    )
@@ -8704,26 +8766,29 @@ index 000000000..5424eb443
 +        label = "island_corner",
 +    )
 +    val animatedTop by animateDpAsState(
-+        targetValue = if (isExpanded) (compactTopDp + 4.dp) else compactTopDp,
++        targetValue = targetTopDp,
 +        animationSpec = springDp,
 +        label = "island_top",
 +    )
-+    val containerAlpha by animateFloatAsState(
-+        targetValue = 1f,
-+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
-+        label = "island_alpha",
-+    )
 +
-+    // Subtle chromatic shimmer clock runs ONLY while expanded in Liquid Glass mode.
-+    // Stored as raw State object and read inside draw-phase lambda to avoid 120Hz recomposition.
++    // Subtle chromatic shimmer clock runs ONLY while expanded in Liquid Glass mode,
++    // throttled to ~30fps (0.55 rad/s rotation is perceptually identical to 120fps) to cut
++    // idle expanded GPU AGSL + RenderEffect redraws by 75%.
++    // Stored as raw State object and read inside draw-phase lambda to avoid recomposition.
 +    val shaderTimeState = remember { mutableFloatStateOf(0f) }
 +    LaunchedEffect(isExpanded, glassStyle) {
 +        if (isExpanded && glassStyle == GlassStyle.LIQUID) {
 +            var startNs = 0L
++            var lastEmitNs = 0L
 +            while (true) {
 +                withFrameNanos { frameNs ->
-+                    if (startNs == 0L) startNs = frameNs
-+                    shaderTimeState.floatValue = ((frameNs - startNs) / 1_000_000_000f) % 62.83f
++                    if (startNs == 0L) {
++                        startNs = frameNs
++                        lastEmitNs = frameNs
++                    } else if (frameNs - lastEmitNs >= 33_000_000L) {
++                        lastEmitNs = frameNs
++                        shaderTimeState.floatValue = ((frameNs - startNs) / 1_000_000_000f) % 62.83f
++                    }
 +                }
 +            }
 +        } else {
@@ -8761,51 +8826,58 @@ index 000000000..5424eb443
 +        }
 +    val topOffsetPx = with(density) { animatedTop.roundToPx() }
 +
-+    var touchBoundsRect by remember { mutableStateOf(Rect()) }
++    // Compute settled touch bounds analytically so WindowManager TOUCHABLE_INSETS_REGION only
++    // triggers relayoutWindow IPC on discrete mode/event transitions instead of 120Hz spring steps.
++    val hasSecondaryPill = !isExpanded && uiState.secondaryEvent != null
++    val targetTouchRect =
++        remember(
++            cutoutCenterXDp,
++            screenWidthDp,
++            targetWidthDp,
++            targetHeightDp,
++            targetTopDp,
++            compactHeightDp,
++            hasSecondaryPill,
++            density,
++        ) {
++            with(density) {
++                val left =
++                    (cutoutCenterXDp - targetWidthDp / 2f)
++                        .coerceIn(10.dp, (screenWidthDp - targetWidthDp - 10.dp).coerceAtLeast(10.dp))
++                        .roundToPx()
++                val top = targetTopDp.roundToPx()
++                val extraSecondaryPx =
++                    if (hasSecondaryPill) (6.dp + compactHeightDp).roundToPx() else 0
++                val right = left + targetWidthDp.roundToPx() + extraSecondaryPx
++                val bottom = top + targetHeightDp.roundToPx()
++                Rect(left, top, right, bottom)
++            }
++        }
++
 +    var blurBoundsRect by remember { mutableStateOf(Rect()) }
 +
 +    LaunchedEffect(
-+        touchBoundsRect,
++        targetTouchRect,
 +        blurBoundsRect,
 +        cornerPx,
 +        mode,
 +        glassStyle,
 +        uiState.blurSupported,
 +    ) {
-+        if (!touchBoundsRect.isEmpty || !blurBoundsRect.isEmpty) {
-+            val effectiveTouch =
-+                if (touchBoundsRect.isEmpty) blurBoundsRect else touchBoundsRect
-+            val effectiveBlur =
-+                if (blurBoundsRect.isEmpty) touchBoundsRect else blurBoundsRect
-+            onVisualBoundsChanged(
-+                effectiveTouch,
-+                effectiveBlur,
-+                cornerPx,
-+                mode,
-+                glassStyle,
-+                uiState.blurSupported,
-+            )
-+        }
++        val effectiveBlur = if (blurBoundsRect.isEmpty) targetTouchRect else blurBoundsRect
++        onVisualBoundsChanged(
++            targetTouchRect,
++            effectiveBlur,
++            cornerPx,
++            mode,
++            glassStyle,
++            uiState.blurSupported,
++        )
 +    }
 +
 +    Box(modifier = Modifier.fillMaxSize()) {
 +        Row(
-+            modifier =
-+                Modifier.offset { IntOffset(leftOffsetPx, topOffsetPx) }
-+                    .alpha(containerAlpha)
-+                    .onGloballyPositioned { coords ->
-+                        val b = coords.boundsInWindow()
-+                        val nextTouch =
-+                            Rect(
-+                                b.left.roundToInt(),
-+                                b.top.roundToInt(),
-+                                b.right.roundToInt(),
-+                                b.bottom.roundToInt(),
-+                            )
-+                        if (touchBoundsRect != nextTouch) {
-+                            touchBoundsRect = nextTouch
-+                        }
-+                    },
++            modifier = Modifier.offset { IntOffset(leftOffsetPx, topOffsetPx) },
 +            verticalAlignment = Alignment.CenterVertically,
 +            horizontalArrangement = Arrangement.spacedBy(6.dp),
 +        ) {
@@ -9134,7 +9206,7 @@ index 000000000..5424eb443
 2.53.0
 
 
-From 0fbea01f444a5e12a2eea335bb80d81a4d3e0d71 Mon Sep 17 00:00:00 2001
+From c1059e54149918561c54992d28db1fb51abd93ab Mon Sep 17 00:00:00 2001
 From: arisvia <160387885+arisvia@users.noreply.github.com>
 Date: Wed, 2 Dec 2026 11:22:43 +0800
 Subject: [PATCH 9/9] SystemUI: extend Liquid Glass to Volume Dialog, QS,
@@ -9150,15 +9222,14 @@ Subject: [PATCH 9/9] SystemUI: extend Liquid Glass to Volume Dialog, QS,
 - Hook MediaViewHolder and NotificationBackgroundView with cached AGSL
   optical rim overlays that are zero-cost no-ops when disabled.
 ---
- .../brightness/ui/compose/BrightnessSlider.kt |  27 +++-
+ .../brightness/ui/compose/BrightnessSlider.kt |  27 ++-
  .../media/controls/ui/view/MediaViewHolder.kt |   2 +
- .../qs/panels/ui/compose/infinitegrid/Tile.kt |  48 ++++++-
- .../systemui/rothkoglass/RothkoGlassConfig.kt |  13 ++
- .../rothkoglass/RothkoGlassViewHelper.kt      | 130 ++++++++++++++++++
- .../row/NotificationBackgroundView.java       |  58 ++++++++
+ .../qs/panels/ui/compose/infinitegrid/Tile.kt |  48 +++++-
+ .../rothkoglass/RothkoGlassViewHelper.kt      | 157 ++++++++++++++++++
+ .../row/NotificationBackgroundView.java       |  57 +++++++
  .../ui/binder/VolumeDialogRingerViewBinder.kt |  14 ++
  .../ui/VolumeDialogSlidersViewBinder.kt       |   7 +
- 8 files changed, 296 insertions(+), 3 deletions(-)
+ 7 files changed, 309 insertions(+), 3 deletions(-)
  create mode 100644 packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassViewHelper.kt
 
 diff --git a/packages/SystemUI/src/com/android/systemui/brightness/ui/compose/BrightnessSlider.kt b/packages/SystemUI/src/com/android/systemui/brightness/ui/compose/BrightnessSlider.kt
@@ -9350,7 +9421,7 @@ index 2a030f074..dea1415bf 100644
          content(hapticsViewModel?.createStateAwareExpandable(it) ?: it)
 diff --git a/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassViewHelper.kt b/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassViewHelper.kt
 new file mode 100644
-index 000000000..1e83e6348
+index 000000000..dbe570adc
 --- /dev/null
 +++ b/packages/SystemUI/src/com/android/systemui/rothkoglass/RothkoGlassViewHelper.kt
 @@ -0,0 +1,157 @@
@@ -9512,7 +9583,7 @@ index 000000000..1e83e6348
 +    }
 +}
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java
-index 22525f492..229e4e46e 100644
+index 22525f492..f17345bc7 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java
 @@ -22,6 +22,7 @@ import static com.android.systemui.util.ColorUtilKt.hexColorString;

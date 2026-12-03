@@ -964,6 +964,7 @@ PRODUCT_COPY_FILES += \
     vendor/xiaomi/rothko/proprietary/vendor/etc/init/init.connfem.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.connfem.rc \
     vendor/xiaomi/rothko/proprietary/vendor/etc/init/init.gps_pwr.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.gps_pwr.rc \
     vendor/xiaomi/rothko/proprietary/vendor/etc/init/init.gps_scp.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.gps_scp.rc \
+    vendor/xiaomi/rothko/proprietary/vendor/etc/init/init.vtservice_aidl.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.vtservice_aidl.rc \
     vendor/xiaomi/rothko/proprietary/vendor/etc/init/init.wlan_drv.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.wlan_drv.rc \
     vendor/xiaomi/rothko/proprietary/vendor/etc/init/miteelog.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/miteelog.rc \
     vendor/xiaomi/rothko/proprietary/vendor/etc/init/mtk_agpsd_p.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/mtk_agpsd_p.rc \
@@ -1966,6 +1967,7 @@ PRODUCT_PACKAGES += \
     vendor.mediatek.hardware.camera.isphal_aidl@1.0-impl \
     vendor.mediatek.hardware.gnss-impl \
     vendor.mediatek.hardware.nvram-impl \
+    vendor.mediatek.hardware.videotelephony-impl \
     lib3a.ae.pipe \
     lib3a.custom.shading.flow \
     libADCSwitch_rothko \
@@ -2773,6 +2775,7 @@ PRODUCT_PACKAGES += \
     vendor.mediatek.hardware.pq_aidl-V7-ndk \
     vendor.mediatek.hardware.rcs-V1-ndk \
     vendor.mediatek.hardware.rcs@2.0 \
+    vendor.mediatek.hardware.videotelephony-V1-ndk_vendor \
     vendor.tms.tmsnfc@1.0 \
     vendor.tms.tmsnfc_aidl-V1-ndk \
     vendor.xiaomi.hardware.aidl.mtdservice-V1-ndk \
@@ -2875,7 +2878,6 @@ PRODUCT_PACKAGES += \
     libc++_shared \
     libcamera_scene \
     libcameraheif \
-    libclient2slpi.notifier \
     libcolortempmode \
     libdisplaylog \
     libdither \
@@ -2998,6 +3000,7 @@ PRODUCT_PACKAGES += \
     vendor.xiaomi.hardware.batteryantiaging-service \
     vendor.xiaomi.hardware.displayfeature_aidl-service \
     vendor.xiaomi.hardware.secure_element-service \
+    vtservice_aidl \
     mi_thermald \
     miteelog \
     mnld \
