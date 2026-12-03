@@ -37,11 +37,11 @@
 
 ---
 
-## 后续规划（Milestone 4 — 代码已落地，待全量编验与真机验收）
+## 后续规划（Milestone 4 — Phase 1 + Phase 2 已编验并实机验收通过）
 
-1. **灵动岛（Dynamic Island）与液态玻璃（Liquid Glass）交互升级（Phase 1 + Phase 2 代码已合入补丁栈）**
-   - 已落地 `rothkoglass` AGSL 液态玻璃引擎、`rothkoisland` 灵动岛（媒体 / 120W 与旁路充电 / 蓝牙 LE Audio / 原生持续活动芯片收编 / 通知预览）、系统级音量/QS/亮度条/媒体/通知卡片液态玻璃扩展、`KawaseBlurDualFilterV2` TBDR 模糊优化及 `RothkoVisuals` 设置注入模块；详见 [docs/DYNAMIC_ISLAND_LIQUID_GLASS_PLAN.md](docs/DYNAMIC_ISLAND_LIQUID_GLASS_PLAN.md)。
-   - 待源码同步完成后执行 `m pixelos` 编译与真机 120Hz / SELinux 验收。
+1. **灵动岛（Dynamic Island）与液态玻璃（Liquid Glass）交互升级（Phase 1 + Phase 2 已实机验收 ✅）**
+   - 已落地并完成实机验收：`rothkoglass` AGSL 液态玻璃引擎（`remember(style)` 持久缓存避免 120Hz 重复编译）、`rothkoisland` 灵动岛（媒体 / 120W 与旁路充电 / 蓝牙 LE Audio / 原生持续活动芯片收编 / 通知预览 + 零 `relayoutWindow` 模糊背景与目标触摸区）、系统级音量/QS/亮度条/媒体/通知卡片液态玻璃扩展、`KawaseBlurDualFilterV2` TBDR 模糊优化及 `RothkoVisuals` 设置注入模块；详见 [docs/DYNAMIC_ISLAND_LIQUID_GLASS_PLAN.md](docs/DYNAMIC_ISLAND_LIQUID_GLASS_PLAN.md)。
+   - 后续按需推进 Phase 3（锁屏 NowBar、应用通知白名单/屏蔽管理、RenderEngine 跨窗口折射评估）。
 2. **常规收口与在线 OTA 闭环**
    - ✅ 已完成 `hal_batteryantiaging_default.te` 权限清理（`sysfs_power_supply` 扩为 `r_dir_file`）。
    - 待稳定版构建完成后上传至 Cloudflare R2，运行 `scripts/generate-ota-json.py` 发布 `ota/rothko.json` 与 `ota/changelogs/rothko.md`。

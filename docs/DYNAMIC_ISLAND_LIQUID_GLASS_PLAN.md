@@ -76,11 +76,11 @@
 - [x] 接入首批 5 类事件源：**媒体播放**、**120W/旁路充电联动**、**蓝牙/LE Audio 连接**、**通话/录屏/投屏/计时器与 Promoted Live Updates 原生芯片收编**，以及**轻量通知预览**。
 - [x] 为灵动岛折叠/展开态套用第一版 **Liquid Glass AGSL 材质**（`SpringSpec` 弹性形变 + SDF 菲涅尔色散高光边框 + 边缘透镜折射 `RenderEffect` + SurfaceFlinger `BackgroundBlurDrawable` 实时背景模糊）。
 - [x] 提供无桌面图标的设置注入模块 `RothkoVisuals`（「设置 → 显示 → 外观」总开关、分事件源开关与三级液态玻璃风格，支持即时无缝回退原生）。
-- [ ] **编译与真机验收**：待源码同步完成后执行 `m -j8 pixelos` 全量编验、确认 SELinux `Enforcing` 零新增 denial、120Hz 展开/收起 `gfxinfo` 流畅度及 UDFPS / 状态栏 / 通知下拉零冲突（已静态核验零 `framework-res` ID 偏移与 `git am --3way` 零冲突）。
+- [x] **编译与真机验收**：已完成 `m -j8 pixelos` 全量编验（`PixelOS_rothko-17.0-20261203-1150.zip`，零 `framework-res` ID 偏移、`git am --3way` 14/14 零冲突）并上机验证：SELinux `Enforcing` 零新增 denial（`RothkoVisuals` / `platform_app` / `hal_batteryantiaging_default` 均无 AVC）、居中挖孔精准对齐（`1220px` 屏 `centerX=610`）、静止态零后台空转（3s 仅 1 帧）、GPU P50=5ms/P90=11ms、零崩溃。
 
 ### Phase 2 — 系统级液态玻璃扩展 + RenderEngine 模糊优化
 - [x] 将液态玻璃材质扩展至 **音量面板（`VolumeDialogRingerViewBinder` / `VolumeDialogSlidersViewBinder`）**、**下拉快捷设置（`Tile.kt` / `BrightnessSlider.kt` / `MediaViewHolder.kt`）** 与 **通知卡片（`NotificationBackgroundView.java`）**（通过 `RothkoVisuals` 支持关闭 / 轻量磨砂 / 液态玻璃三级实时调节）。
-- [x] 优化 PixelOS 17 `frameworks/native/libs/renderengine/skia/filters/KawaseBlurDualFilterV2`（Opaque RGBA_8888 中间格式 + 全覆写 Pass 前 `canvas->discard()` 消除 TBDR GMEM Unresolve + Ganesh 3 帧 VSync 表面池 `kPoolCapacity = 3`）；待源码同步完成后上机实测帧时间与功耗。
+- [x] 优化 PixelOS 17 `frameworks/native/libs/renderengine/skia/filters/KawaseBlurDualFilterV2`（Opaque RGBA_8888 中间格式 + 全覆写 Pass 前 `canvas->discard()` 消除 TBDR GMEM Unresolve + Ganesh 3 帧 VSync 表面池 `kPoolCapacity = 3` 与 `unique()` 淘汰守卫）；已完成编验与上机运行验证（零 RenderEngine/Blur 报错）。
 - [x] 顺手带入 `hal_batteryantiaging_default.te` 权限清理（`r_dir_file(hal_batteryantiaging_default, sysfs_power_supply)`）。
 
 ### Phase 3 — 细节打磨与高阶探索
